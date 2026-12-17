@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html class="ui-dark" lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
@@ -37,30 +37,43 @@ const MODELS = [];  // optional extras: { src: "https://…/thing.glb", name: "T
 ═══════════════════════════════════════════════════ */
 @font-face {
   font-family: 'D-DIN';
-  src: url('https://kieranjgreen18-cyber.github.io/ModelViewer/fonts/D-DIN.otf') format('opentype');
+  src: url('assets/fonts/d-din-webfont.woff2') format('woff2'),
+       url('assets/fonts/d-din-webfont.woff') format('woff'),
+       url('assets/fonts/D-DIN.otf') format('opentype');
   font-weight: 300 400; font-style: normal; font-display: swap;
 }
 @font-face {
   font-family: 'D-DIN';
-  src: url('https://kieranjgreen18-cyber.github.io/ModelViewer/fonts/D-DIN-Italic.otf') format('opentype');
+  src: url('assets/fonts/d-din-italic-webfont.woff2') format('woff2'),
+       url('assets/fonts/d-din-italic-webfont.woff') format('woff'),
+       url('assets/fonts/D-DIN-Italic.otf') format('opentype');
   font-weight: 300 400; font-style: italic; font-display: swap;
 }
 @font-face {
   font-family: 'D-DIN';
-  src: url('https://kieranjgreen18-cyber.github.io/ModelViewer/fonts/D-DIN-Bold.otf') format('opentype');
+  src: url('assets/fonts/d-din-bold-webfont.woff2') format('woff2'),
+       url('assets/fonts/d-din-bold-webfont.woff') format('woff'),
+       url('assets/fonts/D-DIN-Bold.otf') format('opentype');
   font-weight: 700; font-style: normal; font-display: swap;
 }
 @font-face {
   font-family: 'D-DIN Condensed';
-  src: url('https://kieranjgreen18-cyber.github.io/ModelViewer/fonts/D-DINCondensed.otf') format('opentype');
+  src: url('assets/fonts/d-dincondensed-webfont.woff2') format('woff2'),
+       url('assets/fonts/d-dincondensed-webfont.woff') format('woff'),
+       url('assets/fonts/D-DINCondensed.otf') format('opentype');
+  /* font-display: swap — D-DIN Condensed is the heading font used for the nav
+     logo, nav links, project titles, and all heading/micro text. 'swap' ensures
+     the font renders as soon as it loads on cold visits instead of the 'optional'
+     behaviour that suppresses it entirely if it misses the first render window. */
   font-weight: 100 600; font-style: normal; font-display: swap;
 }
 @font-face {
   font-family: 'D-DIN Condensed';
-  src: url('https://kieranjgreen18-cyber.github.io/ModelViewer/fonts/D-DINCondensed-Bold.otf') format('opentype');
+  src: url('assets/fonts/d-dincondensed-bold-webfont.woff2') format('woff2'),
+       url('assets/fonts/d-dincondensed-bold-webfont.woff') format('woff'),
+       url('assets/fonts/D-DINCondensed-Bold.otf') format('opentype');
   font-weight: 700; font-style: normal; font-display: swap;
 }
-
 /* ═══════════════════════════════════════════════════
    § DESIGN TOKENS — pulled from index.html
 ═══════════════════════════════════════════════════ */
@@ -1520,7 +1533,7 @@ initPreload();
 }
 </style>
 <div id="cam-panel"><span class="paint-label">Orbit</span><input type="range" id="c-th" min="-180" max="180" step="1"><span class="paint-label">Tilt</span><input type="range" id="c-ph" min="30" max="100" step="0.5"><span class="paint-label">Distance</span><input type="range" id="c-r" min="1" max="10" step="0.1"><span class="paint-label">Lens (field of view)</span><input type="range" id="c-f" min="10" max="45" step="0.5"><span class="paint-label">Look height</span><input type="range" id="c-y" min="0" max="1" step="0.01"><span class="paint-label">Car rotation</span><input type="range" id="c-turn" min="-180" max="180" step="1">
- <div class="row"><button class="icon-btn chip" id="cam-car">Go to car</button><button class="icon-btn chip" id="cam-save">Save .txt</button></div>
+ <div class="row"><button class="icon-btn chip" id="cam-face">Snap camera to car</button><button class="icon-btn chip" id="cam-car">Snap car to camera</button><button class="icon-btn chip" id="cam-save">Save .txt</button></div>
  <textarea id="cam-out" readonly aria-label="Live preset"></textarea>
 </div>
 <script>
@@ -1541,7 +1554,7 @@ function refit() {
     const turn = ((deg(mv.turntableRotation) + 180) % 360 + 360) % 360 - 180;
     const theta = ((deg(o.theta) + 180) % 360 + 360) % 360 - 180;
     const put = (id, v, a, b) => { const el = $(id); if (a !== undefined) { el.min = a; el.max = b; el.step = (b - a) / 500; } if (document.activeElement !== el) el.value = v; };
-    put('c-th', theta); put('c-ph', deg(o.phi)); put('c-r', o.radius, size * .6, size * 5); put('c-f', f); put('c-y', t.y, c.y - d.y, c.y + d.y); put('c-turn', turn);
+    put('c-th', theta); put('c-ph', deg(o.phi)); put('c-r', o.radius, size * .6, size * 15); put('c-f', f); put('c-y', t.y, c.y - d.y, c.y + d.y); put('c-turn', turn);
     const asset = u => { const hit = [...$('hdri-list').options].find(x => x.value === u); return hit ? 'assets/images/' + hit.text : u; };
     const sky = mv.getAttribute('skybox-image'), h = mv.getAttribute('skybox-height'), ph = deg(o.phi);
     const a = { 'environment-image': asset(mv.getAttribute('environment-image')) };
@@ -1601,6 +1614,11 @@ function refit() {
     mv.cameraOrbit = `${o.theta}rad ${o.phi}rad auto`;
     mv.jumpCameraToGoal();
   };
+  $('cam-face').onclick = () => {
+    unlock(); if (mv.autoRotate) $('rotate-btn').click();
+    mv.cameraTarget = 'auto auto auto'; mv.fieldOfView = 'auto';
+    mv.cameraOrbit = `${mv.turntableRotation + Math.PI / 4}rad 75deg auto`;
+  };
   $('cam-save').onclick = () => {
     sync();
     const link = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([$('cam-out').value], { type: 'text/plain' })), download: 'viewer-preset.txt' });
@@ -1609,7 +1627,7 @@ function refit() {
   $('cam-btn').onclick = () => {
     const open = panel.classList.toggle('open');
     $('cam-btn').classList.toggle('active', open);
-    if (open) { mv.setAttribute('min-field-of-view', '10deg'); mv.setAttribute('max-field-of-view', '45deg'); sync(); }
+    if (open) { mv.setAttribute('min-field-of-view', '10deg'); mv.setAttribute('max-field-of-view', '45deg'); const d = mv.getDimensions(); mv.setAttribute('max-camera-orbit', `Infinity auto ${Math.hypot(d.x, d.y, d.z) * 15}m`); sync(); }
   };
   $('qr-btn').addEventListener('click', () => $('hdri-panel').classList.remove('open'));
   // drag any pop-up by its empty areas (desktop)
@@ -1625,11 +1643,16 @@ function refit() {
     });
     el.addEventListener('pointermove', e => {
       if (!from) return;
-      el.style.left = Math.max(0, Math.min(innerWidth - el.offsetWidth, e.clientX - from[0])) + 'px';
-      el.style.top = Math.max(0, Math.min(innerHeight - 40, e.clientY - from[1])) + 'px';
+      document.body.classList.add('dragging');
+      const snap = (v, max) => { v = Math.max(0, Math.min(max, v)); for (const edge of [16, max - 16]) if (Math.abs(v - edge) < 14) return edge; const g = Math.round(v / 8) * 8; return Math.abs(v - g) < 3 ? g : v; };
+      el.style.left = snap(e.clientX - from[0], innerWidth - el.offsetWidth) + 'px';
+      el.style.top = snap(e.clientY - from[1], Math.max(32, innerHeight - el.offsetHeight)) + 'px';
       el.style.right = 'auto';
     });
-    el.addEventListener('pointerup', () => { from = null; });
+    el.addEventListener('pointerup', () => {
+      if (from && document.body.classList.contains('dragging')) for (const p of ['left', 'top']) el.style[p] = Math.round(parseFloat(el.style[p]) / 8) * 8 + 'px';
+      from = null; document.body.classList.remove('dragging');
+    });
   });
   wide.onchange = () => boxes.forEach(el => ['left', 'top', 'right'].forEach(p => el.style.removeProperty(p)));
 })();
@@ -1683,6 +1706,11 @@ const P={
  mMatte:{n:'Matte metal',c:'#b3b5b8',d:{metal:1,rough:.48},k:['metal','rough']},
  decal:{n:'Decal',c:'#f2f2f0',d:{rough:.35,coat:.6,coatRough:.03,glow:0,dScale:1,dRot:0,dX:0,dY:0},k:['rough','coat','glow','dScale','dRot','dX','dY']}
 };
+const LOCK='<span class="mx-lock" title="Imported: not editable"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="11" width="14" height="10" rx="3"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Imported</span>';
+let mine={};try{mine=JSON.parse(localStorage.getItem('mx-presets'))||{}}catch(e){}
+Object.assign(P,mine);
+const store=()=>{try{localStorage.setItem('mx-presets',JSON.stringify(mine))}catch(e){alert('This browser blocked saving; the preset lasts until reload.')}};
+document.addEventListener('pointerdown',e=>{const k=e.target.dataset?.delp;if(!k)return;e.stopPropagation();e.preventDefault();if(confirm('Delete preset “'+P[k].n+'”?')){delete mine[k];delete P[k];store();window.renderPaintTray()}},true);
 const S={rough:['Roughness',0,1,.01],metal:['Metallic',0,1,.01],coat:['Clearcoat',0,1,.01],coatRough:['Coat roughness',0,.5,.005],trans:['Transmission',0,1,.01],ior:['IOR',1,2.2,.01],spec:['Specular',0,1,.01],sheen:['Sheen',0,1,.01],depth:['Base depth',.05,1,.01],flakeAmt:['Flake metallic',0,1,.01],flakeSize:['Flake size',.3,3,.05],sparkle:['Sparkle',0,1.5,.01],glow:['Glow',0,5,.05],dScale:['Decal size',.1,3,.01],dRot:['Decal rotation',-180,180,1],dX:['Decal X',-1,1,.01],dY:['Decal Y',-1,1,.01]};
 
 /* ── helpers ── */
@@ -1837,7 +1865,7 @@ function rejoin(i){
   h.els.push(i);h.els.sort((a,b)=>a-b);e.g=h.id;put(e,h);
 }
 function revert(g){if(g.mat)dispose(g.mat);g.mat=null;els(g).forEach(e=>put(e,g))}
-function paint(id,k){const g=grp(id);if(!g)return;if(g.mat)dispose(g.mat);g.mat={k,p:{...P[k].d,color:P[k].c},v:{}};sel=id;refresh(g);draw()}
+function paint(id,k){const g=grp(id);if(!g)return;if(g.mat)dispose(g.mat);g.mat={k:P[k].base||k,p:{...P[k].d,color:P[k].c},v:{}};sel=id;refresh(g);draw()}
 
 /* ── UI ── */
 const rowC=(l,k,v)=>`<label class="mx-r"><span>${l}</span><input type="color" data-p="${k}" value="${v}"></label>`;
@@ -1847,26 +1875,27 @@ function draw(){
   if(en.err) h+=`<p class="mx-hint">${esc(en.err)}</p>`;
   else if(!en.groups) h+='<p class="mx-hint">Analysing materials…</p>';
   else{
-    h+=`<div class="paint-group"><span class="paint-label">Materials</span><div class="mx-lib">${Object.keys(P).map(k=>`<button class="mx-chip" data-chip="${k}" title="${P[k].n}"><i style="background:${chipBg(k)}"></i><span>${P[k].n}</span></button>`).join('')}</div><p class="mx-hint">Drag onto a layer or straight onto the model. Tap to apply to the selected layer.</p></div>`;
-    h+='<div class="paint-group"><span class="paint-label">Layers <button data-act="all" class="mx-all">Revert all</button></span>';
-    for(const g of en.groups){
-      h+=`<div class="mx-g${g.id===sel?' sel':''}" data-g="${g.id}" data-hl="g${g.id}"><i class="sw" style="background:${g.mat?g.mat.p.color:g.c}"></i><b>${esc(g.name.replace(/_/g,' '))}</b><em>${g.els.length}</em><button data-act="rv" data-id="${g.id}" title="Revert layer to imported" ${g.mat?'':'disabled'}>⟲</button><button data-act="open" data-id="${g.id}" title="Show elements">${g.open?'▾':'▸'}</button></div>`;
-      if(g.open)h+='<div class="mx-el">'+g.els.map(i=>{const e=en.els[i],hm=grp(e.home);return`<div class="mx-e" data-hl="e${i}"><span title="${esc(e.name)}">${esc(e.name)}</span>${e.uv?'':'<small title="No UVs: flake and decals need UVs">no UV</small>'}${e.home!==e.g&&hm?`<button data-act="back" data-id="${i}" title="Return to ${esc(hm.name)}">↩</button>`:''}${g.els.length>1?`<button data-act="out" data-id="${i}" title="Remove from group">×</button>`:''}<button data-act="rve" data-id="${i}" title="Revert element to imported">⟲</button></div>`}).join('')+'</div>';
-    }
-    h+='</div>';
-    const g=sel&&grp(sel);
-    if(g){
-      h+=`<div class="paint-group"><span class="paint-label">${esc(g.name.replace(/_/g,' '))}${g.mat?' · '+P[g.mat.k].n:''}</span>`;
-      if(!g.mat)h+='<p class="mx-hint">Imported material. Drop a material on this layer to edit it.</p>';
+    h+=`<div class="paint-group"><span class="paint-label">Materials</span><div class="mx-lib">${Object.keys(P).map(k=>`<button class="mx-chip" data-chip="${k}" title="${P[k].n}"><i style="background:${chipBg(k)}"></i><span>${esc(P[k].n)}</span>${mine[k]?`<u data-delp="${k}" title="Delete preset">×</u>`:''}</button>`).join('')}</div><p class="mx-hint">Drag onto a layer or straight onto the model. Tap to apply to the selected layer.</p></div>`;
+    const s=sel&&grp(sel);
+    if(s){
+      h+=`<div class="paint-group"><span class="paint-label">${esc(s.name.replace(/_/g,' '))}${s.mat?' · '+P[s.mat.k].n:''}</span>`;
+      if(!s.mat)h+='<p class="mx-hint">'+LOCK+' Imported material, read only. Drop a material on this layer to edit it.</p>';
       else{
-        const p=g.mat.p,k=g.mat.k,nu=els(g).filter(e=>!e.uv).length;
+        const p=s.mat.p,k=s.mat.k,nu=els(s).filter(e=>!e.uv).length;
         h+=k=='paint'?rowC('Paint colour','color',p.color)+rowC('Flake colour','flake',p.flake||p.color):rowC('Colour','color',p.color);
         h+=P[k].k.map(x=>rowS(x,p[x]??P[k].d[x]??0)).join('');
         if(k=='decal')h+='<button data-act="img" class="mx-btn">Choose decal image…</button><input id="mx-img" type="file" accept="image/*" hidden>';
-        if(nu&&(k=='paint'||k=='decal'))h+=`<p class="mx-hint">${nu} of ${g.els.length} elements have no UVs, so they get a flat colour version (no ${k=='paint'?'flake grain':'decal'}).</p>`;
+        if(nu&&(k=='paint'||k=='decal'))h+=`<p class="mx-hint">${nu} of ${s.els.length} elements have no UVs, so they get a flat colour version (no ${k=='paint'?'flake grain':'decal'}).</p>`;
       }
+      if(s.mat)h+='<button data-act="savep" class="mx-btn">Save as preset</button>';
       h+='</div>';
     }
+    h+='<div class="paint-group"><span class="paint-label">Layers <button data-act="all" class="mx-all">Revert all</button></span>';
+    for(const g of en.groups){
+      h+=`<div class="mx-g${g.id===sel?' sel':''}" data-g="${g.id}" data-hl="g${g.id}"><i class="sw" style="background:${g.mat?g.mat.p.color:g.c}"></i><b>${esc(g.name.replace(/_/g,' '))}</b>${g.mat?'':LOCK}<em>${g.els.length}</em><button data-act="rv" data-id="${g.id}" title="Revert layer to imported" ${g.mat?'':'disabled'}>⟲</button><button data-act="open" data-id="${g.id}" title="Show elements">${g.open?'▾':'▸'}</button></div>`;
+      if(g.open)h+='<div class="mx-el">'+g.els.map(i=>{const e=en.els[i],hm=grp(e.home);return`<div class="mx-e" data-hl="e${i}"><span title="${esc(e.name)}">${esc(e.name)}</span>${e.uv?'':'<small title="No UVs: flake and decals need UVs">no UV</small>'}${e.home!==e.g&&hm?`<button data-act="back" data-id="${i}" title="Return to ${esc(hm.name)}">↩</button>`:''}${g.els.length>1?`<button data-act="out" data-id="${i}" title="Remove from group">×</button>`:''}<button data-act="rve" data-id="${i}" title="Revert element to imported">⟲</button></div>`}).join('')+'</div>';
+    }
+    h+='</div>';
     h+='<button data-act="export" class="mx-btn mx-ex">Export GLB with materials</button><button data-act="bundle" class="mx-btn">Export bundle (.zip)</button>';
   }
   tray.innerHTML=h+'</div>';tray.scrollTop=st;
@@ -1879,13 +1908,14 @@ tray.addEventListener('pointerover',e=>{if(drag)return;const v=e.target.closest(
 tray.addEventListener('pointerleave',()=>{hv=null;if(!drag)hl(null)});
 tray.addEventListener('click',e=>{
   const en=ent(),b=e.target.closest('[data-act]'),id=b&&+b.dataset.id,a=b?.dataset.act;
-  if(!b){const r=e.target.closest('.mx-g');if(r){sel=+r.dataset.g;draw()}return}
+  if(!b){const r=e.target.closest('.mx-g');if(r){sel=+r.dataset.g;draw();tray.scrollTop=0}return}
   if(a=='open'){const g=grp(id);g.open=!g.open}
   else if(a=='rv')revert(grp(id));
   else if(a=='out'){detach(id)}
   else if(a=='back')rejoin(id);
   else if(a=='rve'){const g=grp(en.els[id].g);g.els.length>1?detach(id,true):revert(g)}
   else if(a=='all'){en.groups.forEach(g=>g.mat&&dispose(g.mat));build(en);en.els.forEach(e=>{e.mesh.material=e.orig});sel=null;q()}
+  else if(a=='savep'){const m=grp(sel).mat,n=prompt('Preset name');if(!n)return;const{img,...p}=m.p,key='u'+Date.now();P[key]=mine[key]={n,base:m.k,c:p.color,d:p,k:P[m.k].k};store();draw();return}
   else if(a=='img'){$img().click();return}
   else if(a=='export'){exportGLB(b);return}
   else if(a=='bundle'){const t=b.textContent;b.textContent='Packing…';saveBundle(en).catch(x=>alert('Bundle failed: '+x.message)).finally(()=>b.textContent=t);return}
@@ -2031,6 +2061,67 @@ async function saveBundle(en){
 
 mv.addEventListener('load',()=>{onLoad()});
 if(mv.loaded)onLoad();
+})();
+</script>
+<a id="kg" href="https://kieran-green.com/" aria-label="Kieran Green, main site">K<i>/</i><em>G</em></a>
+<style>
+:root{--r:8px}
+@supports (corner-shape:squircle){:root{--r:12px} *,*::before{corner-shape:squircle}
+ .swatch,.paint-swatch,.tab-dot,#drop-ring,.mx-chip i,.mx-g .sw,.mx-ghost,.swatch-custom{corner-shape:round}}
+#panel,#paint-tray,#hdri-panel,#cam-panel,#qr-tray{border-radius:calc(var(--r)*2)!important}
+button:not(.swatch),select,textarea,input[type=number],input[type=color],.mx-g,.mx-e,.model-tab,.empty-icon,#kg{border-radius:var(--r)!important}
+#kg{position:fixed;z-index:150;top:calc(16px + env(safe-area-inset-top,0px));left:16px;width:40px;height:40px;display:flex;align-items:center;justify-content:center;gap:1px;background:var(--ui-bg);border:1px solid var(--ui-border);font:700 15px 'D-DIN Condensed',sans-serif;letter-spacing:.04em;color:var(--ui-muted);text-decoration:none}
+#kg i{font-style:normal;color:rgba(91,160,164,.4)}#kg em{color:var(--c-accent)}
+input[type=range]{-webkit-appearance:none;appearance:none;background:none;height:16px;min-width:0;flex:1;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:2px;background:var(--ui-border)}
+input[type=range]::-moz-range-track{height:2px;background:var(--ui-border)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:12px;height:12px;margin-top:-5px;border-radius:50%;background:var(--ui-muted);border:0}
+input[type=range]::-moz-range-thumb{width:12px;height:12px;border-radius:50%;background:var(--ui-muted);border:0}
+input[type=range].over::-webkit-slider-thumb{background:var(--c-accent)}
+input[type=range].over::-moz-range-thumb{background:var(--c-accent)}
+.rn{display:flex;align-items:center;gap:6px;width:100%;min-width:0}
+.rn input[type=number]{width:54px;padding:3px 4px;text-align:right;font:11px var(--f-body);color:var(--ui-text);background:transparent;border:1px solid var(--ui-border);-moz-appearance:textfield}
+.rn input::-webkit-inner-spin-button{display:none}
+.mx-r{grid-template-columns:90px 1fr}.mx-r output{display:none}
+.px{position:sticky;top:0;float:right;z-index:5;width:24px;height:24px;border:0;background:var(--ui-bg);color:var(--ui-muted);font:18px/1 var(--f-body);cursor:pointer}
+.mx-lock{display:inline-flex;align-items:center;gap:3px;font-size:9px;color:var(--ui-muted)}
+.mx-chip{position:relative}.mx-chip u{position:absolute;top:0;right:2px;text-decoration:none;font-size:13px;cursor:pointer}
+body.dragging::after{content:"";position:fixed;inset:0;pointer-events:none;opacity:.25;background:radial-gradient(circle,var(--c-accent) 1px,transparent 1.5px) -8px -8px/16px 16px}
+</style>
+<script>
+(()=>{
+const $=id=>document.getElementById(id),V=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value');
+let typing=false;
+function num(r){
+  r.dataset.num=1;
+  const w=document.createElement('span'),n=document.createElement('input');
+  w.className='rn';n.type='number';n.step='any';n.setAttribute('aria-label','Value');
+  r.before(w);w.append(r,n);
+  let exact=null;
+  const show=()=>{const v=+r.value;r.classList.toggle('over',v<+r.min||v>+r.max);if(document.activeElement!==n)n.value=+v.toFixed(3)};
+  const set=v=>{V.set.call(r,v);exact=+V.get.call(r)===+v?null:String(v);show()};
+  Object.defineProperty(r,'value',{get:()=>exact??V.get.call(r),set});
+  r.clear=()=>{exact=null;show()};
+  n.onchange=()=>{
+    if(n.value==='')return show();
+    set(n.value);
+    if(r.closest('#cam-panel')){const mv=$('mv'),far=Math.max(+$('c-r').value*2,+$('c-r').max);
+      mv.setAttribute('min-camera-orbit','-Infinity 0deg 0m');mv.setAttribute('max-camera-orbit',`Infinity 180deg ${far}m`);
+      mv.setAttribute('min-field-of-view','1deg');mv.setAttribute('max-field-of-view','160deg')}
+    typing=true;r.dispatchEvent(new Event('input',{bubbles:true}));typing=false;
+  };
+  n.onkeydown=e=>{if(e.key==='Enter')n.blur()};
+  set(r.getAttribute('value')??V.get.call(r));
+}
+document.addEventListener('input',e=>{if(!typing&&e.target.type==='range')e.target.clear?.()},true);
+const close={'paint-tray':()=>$('paint-btn').click(),'cam-panel':()=>$('cam-btn').click(),'qr-tray':()=>$('qr-btn').click(),'hdri-panel':()=>$('hdri-panel').classList.remove('open')};
+function dress(){
+  document.querySelectorAll('input[type=range]:not([data-num])').forEach(num);
+  for(const id in close){const p=$(id);if(!p||p.querySelector(':scope>.px'))continue;
+    const x=document.createElement('button');x.className='px';x.textContent='×';x.setAttribute('aria-label','Close panel');x.onclick=close[id];p.prepend(x)}
+}
+new MutationObserver(dress).observe(document.body,{childList:true,subtree:true});dress();
+document.querySelector('#studio-swatches [data-color="#2a2a2a"]').click();isDarkUI=true;
 })();
 </script>
 </body>
