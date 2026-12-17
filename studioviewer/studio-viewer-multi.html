@@ -1790,7 +1790,7 @@ function sig(J,m){
 function build(en){
   const J=en.glb.json,map={};en.groups=[];en.gid=0;
   en.els=en.prims.map((q,i)=>{
-    const m=J.materials?.[q.p.material],k=sig(J,m); let g=map[k];
+    const m=J.materials?.[q.p.material],k=m?.name?'n:'+m.name.trim():sig(J,m); let g=map[k];
     if(!g){g=map[k]={id:++en.gid,name:m?.name||'Default',els:[],mat:null,c:hex(m?.pbrMetallicRoughness?.baseColorFactor||[1,1,1])};en.groups.push(g)}
     g.els.push(i);
     return{i,name:q.name+(J.meshes[q.mi].primitives.length>1?' · '+(q.pi+1):''),uv:!!q.p.attributes.TEXCOORD_0,g:g.id,home:g.id};
@@ -1807,9 +1807,10 @@ async function onLoad(){
     }
     if(ent()!==en) return;
     const ms=[];sc.traverse(o=>{if(o.isMesh&&!o.userData.noHit&&!o.material?.isShadowMaterial)ms.push(o)});
-    if(ms.length!==en.prims.length) throw Error(`Could not match ${ms.length} meshes to ${en.prims.length} primitives`);
+    const J2=en.glb.json,pc=p=>J2.accessors[p.p.attributes.POSITION].count,mm=[];let j=0;
+    for(const p of en.prims){while(j<ms.length&&ms[j].geometry.attributes.position.count!==pc(p))j++;if(j>=ms.length)throw Error(`Could not match meshes to primitives (${ms.length} vs ${en.prims.length})`);mm.push(ms[j++])}
     if(!en.groups) build(en);
-    en.els.forEach((e,i)=>{e.mesh=ms[i];e.orig=ms[i].material});
+    en.els.forEach((e,i)=>{e.mesh=mm[i];e.orig=mm[i].material});
     en.groups.forEach(g=>{if(g.mat)g.mat.v={};els(g).forEach(e=>put(e,g))});
     q();
   }catch(err){en.err=err.message;console.warn('[materials]',err)}
