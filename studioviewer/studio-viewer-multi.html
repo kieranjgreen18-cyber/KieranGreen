@@ -784,8 +784,8 @@ model-viewer::part(default-progress-bar) {
 </div>
 
 <!-- Hidden file inputs -->
-<input type="file" id="file-input" multiple accept=".glb,.gltf">
-<input type="file" id="file-input-tray" multiple accept=".glb,.gltf">
+<input type="file" id="file-input" multiple accept=".glb,.gltf,.zip">
+<input type="file" id="file-input-tray" multiple accept=".glb,.gltf,.zip">
 
 <script>
 /*! qrcode-generator (c) 2009 Kazuhiko Arase, MIT license, http://www.d-project.com/ */
@@ -1350,8 +1350,8 @@ async function fetchPreloadList() {
     if (!res.ok) throw new Error('GitHub API responded ' + res.status);
     const items = await res.json();
     const files = items
-      .filter(f => f.type === 'file' && /\.glb$/i.test(f.name) && f.download_url)
-      .map(f => ({ name: f.name.replace(/\.glb$/i, ''), src: f.download_url }))
+      .filter(f => f.type === 'file' && /\.(glb|zip)$/i.test(f.name) && f.download_url)
+      .map(f => ({ name: f.name.replace(/\.(glb|zip)$/i, ''), src: f.download_url, zip: /\.zip$/i.test(f.name) }))
       .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }));
     try { localStorage.setItem(cacheKey, JSON.stringify(files)); } catch (e) {}
     return files;
@@ -1371,7 +1371,7 @@ async function initPreload() {
   const extras = MODELS.map(m => ({ src: m.src, name: m.name || m.src.split('/').pop().replace(/\.(glb|gltf)$/i, '') }));
   [...found, ...extras].forEach(m => {
     if (modelList.some(x => x.name === m.name)) return;
-    modelList.push({ src: m.src, originalSrc: m.src, name: m.name, isObjectUrl: false, materialOverrides: {}, tint: 'original', originals: null, fixedUrl: null });
+    modelList.push({ src: m.src, originalSrc: m.src, name: m.name, zip: m.zip ? m.src : null, isObjectUrl: false, materialOverrides: {}, tint: 'original', originals: null, fixedUrl: null });
   });
 
   emptyState.classList.remove('loading');
@@ -1801,7 +1801,7 @@ async function onLoad(){
   try{
     await boot(); const sc=getThreeScene(); if(!sc) throw Error('Scene unavailable');
     if(!en.glb){
-      en.glb=parse(await(await fetch(en.src)).arrayBuffer()); const J=en.glb.json; en.prims=[];
+      {const b=await(await fetch(en.src)).arrayBuffer();en.raw=b;en.glb=parse(b)} const J=en.glb.json; en.prims=[];
       const walk=n=>{const nd=J.nodes[n];if(nd.mesh!=null)J.meshes[nd.mesh].primitives.forEach((p,pi)=>{if((p.mode??4)>=4)en.prims.push({p,mi:nd.mesh,pi,name:nd.name||J.meshes[nd.mesh].name||'Part'})});(nd.children||[]).forEach(walk)};
       J.scenes[J.scene||0].nodes.forEach(walk);
     }
@@ -1811,6 +1811,7 @@ async function onLoad(){
     for(const p of en.prims){while(j<ms.length&&ms[j].geometry.attributes.position.count!==pc(p))j++;if(j>=ms.length)throw Error(`Could not match meshes to primitives (${ms.length} vs ${en.prims.length})`);mm.push(ms[j++])}
     if(!en.groups) build(en);
     en.els.forEach((e,i)=>{e.mesh=mm[i];e.orig=mm[i].material});
+    applyPreset(en);
     en.groups.forEach(g=>{if(g.mat)g.mat.v={};els(g).forEach(e=>put(e,g))});
     q();
   }catch(err){en.err=err.message;console.warn('[materials]',err)}
@@ -1866,7 +1867,7 @@ function draw(){
       }
       h+='</div>';
     }
-    h+='<button data-act="export" class="mx-btn mx-ex">Export GLB with materials</button>';
+    h+='<button data-act="export" class="mx-btn mx-ex">Export GLB with materials</button><button data-act="bundle" class="mx-btn">Export bundle (.zip)</button>';
   }
   tray.innerHTML=h+'</div>';tray.scrollTop=st;
 }
@@ -1887,6 +1888,7 @@ tray.addEventListener('click',e=>{
   else if(a=='all'){en.groups.forEach(g=>g.mat&&dispose(g.mat));build(en);en.els.forEach(e=>{e.mesh.material=e.orig});sel=null;q()}
   else if(a=='img'){$img().click();return}
   else if(a=='export'){exportGLB(b);return}
+  else if(a=='bundle'){const t=b.textContent;b.textContent='Packing…';saveBundle(en).catch(x=>alert('Bundle failed: '+x.message)).finally(()=>b.textContent=t);return}
   q();draw();
 });
 const $img=()=>document.getElementById('mx-img');
@@ -1971,6 +1973,60 @@ async function exportGLB(btn){
     document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);
   }catch(err){console.warn('[export]',err);alert('Export failed: '+err.message)}
   btn.textContent=old;btn.disabled=false;
+}
+
+/* ── ZIP bundles: .glb + optional HDRI + preset.json ── */
+let zl;const ensureZip=()=>zl||(zl=new Promise((ok,no)=>{if(window.fflate)return ok();const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/fflate@0.8.2/umd/index.js';s.onload=ok;s.onerror=()=>{zl=null;no(Error('Could not load the zip library'))};document.head.append(s)}));
+const $e=id=>document.getElementById(id);
+const dl=(blob,name)=>{const a=Object.assign(document.createElement('a'),{href:URL.createObjectURL(blob),download:name});document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)};
+async function unpack(en){
+  await ensureZip();
+  const f=fflate.unzipSync(new Uint8Array(en.zip instanceof Blob?await en.zip.arrayBuffer():await(await fetch(en.zip)).arrayBuffer()));
+  const names=Object.keys(f).filter(n=>!/(^|\/)(__MACOSX|\._)/.test(n)&&!n.endsWith('/')),g=names.find(n=>/\.glb$/i.test(n));
+  if(!g)throw Error('No .glb in bundle');
+  en.src=en.originalSrc=URL.createObjectURL(new Blob([f[g]],{type:'model/gltf-binary'}));
+  const h=names.find(n=>/\.(hdr|jpe?g|png|webp)$/i.test(n));if(h)en.hdr=new File([f[h]],h.split('/').pop());
+  const p=names.find(n=>/preset\.json$/i.test(n));if(p)try{en.preset=JSON.parse(new TextDecoder().decode(f[p]))}catch(e){console.warn('Bad preset.json')}
+  en.ready=true;
+}
+function useHdr(en){
+  const l=$e('hdri-list');
+  if(en.hdrUrl&&[...l.options].some(o=>o.value===en.hdrUrl)){l.value=en.hdrUrl;l.dispatchEvent(new Event('change'))}
+  else{const dt=new DataTransfer();dt.items.add(en.hdr);const inp=$e('hdri-input');inp.files=dt.files;inp.dispatchEvent(new Event('change'));en.hdrUrl=l.value}
+  $e('hdri-panel').classList.remove('open');
+  const hs=en.preset?.hdri;if(hs)for(const[id,w]of[['hdri-bg',hs.backdrop],['hdri-ground',hs.ground]])if(w!=null&&$e(id).classList.contains('active')!==!!w)$e(id).click();
+}
+const sw0=window.switchTo;
+window.switchTo=async i=>{
+  const en=modelList[i];
+  if(en?.zip&&!en.ready){badge.textContent=en.name+' · unpacking';badge.classList.remove('hidden');
+    try{await(en.busy||(en.busy=unpack(en)))}catch(e){en.busy=null;badge.textContent=en.name+' · '+e.message;console.warn(e);return}}
+  sw0(i);if(en?.hdr)useHdr(en);
+};
+const lf0=window.loadFile;
+window.loadFile=file=>{
+  if(!/\.zip$/i.test(file.name))return lf0(file);
+  const name=file.name.replace(/\.zip$/i,'');if(modelList.some(m=>m.name===name))return;
+  modelList.push({src:'',originalSrc:'',name,zip:file,isObjectUrl:true,materialOverrides:{},tint:'original',originals:null,fixedUrl:null});
+  panel.classList.remove('hidden');emptyState.classList.add('hidden');switchTo(modelList.length-1);
+};
+function applyPreset(en){
+  const p=en.preset;if(!p)return;const c=p.camera;
+  if(c){if(c.orbit)mv.cameraOrbit=c.orbit;if(c.target)mv.cameraTarget=c.target;if(c.fov)mv.fieldOfView=c.fov;mv.jumpCameraToGoal()}
+  if(p.exposure)mv.setAttribute('exposure',p.exposure);if(p.shadowIntensity)mv.setAttribute('shadow-intensity',p.shadowIntensity);
+  if(p.studio){setStudioColor(p.studio);$e('studio-color-custom').value=p.studio}
+  if(!en.presetDone&&p.layers){en.presetDone=1;for(const g of en.groups){const l=p.layers[g.name];if(l&&P[l.k])g.mat={k:l.k,p:{...P[l.k].d,...l.p},v:{}}}}
+}
+async function saveBundle(en){
+  if(!en.raw)throw Error('Model not analysed yet');
+  await ensureZip();
+  const n=en.name.replace(/[\\/:*?"<>|]/g,'_'),z={},l=$e('hdri-list');
+  z[n+'.glb']=[new Uint8Array(en.raw),{level:0}];
+  if($e('light-custom').classList.contains('active')&&l.value&&!/^https?:/.test(l.value))z[l.selectedOptions[0].text]=[new Uint8Array(await(await fetch(l.value.split('#')[0])).arrayBuffer()),{level:0}];
+  const o=mv.getCameraOrbit(),t=mv.getCameraTarget(),layers={},on=id=>$e(id).classList.contains('active');
+  en.groups.forEach(g=>{if(g.mat){const{img,...p}=g.mat.p;layers[g.name]={k:g.mat.k,p}}});
+  z['preset.json']=new TextEncoder().encode(JSON.stringify({version:1,camera:{orbit:`${o.theta}rad ${o.phi}rad ${o.radius}m`,target:`${t.x}m ${t.y}m ${t.z}m`,fov:mv.getFieldOfView()+'deg'},exposure:mv.getAttribute('exposure'),shadowIntensity:mv.getAttribute('shadow-intensity'),studio:document.querySelector('#studio-swatches .swatch.active')?.dataset.color||$e('studio-color-custom').value,hdri:{backdrop:on('hdri-bg'),ground:on('hdri-ground')},layers},null,1));
+  dl(new Blob([fflate.zipSync(z)],{type:'application/zip'}),n+'-bundle.zip');
 }
 
 mv.addEventListener('load',()=>{onLoad()});
