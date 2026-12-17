@@ -1524,11 +1524,11 @@ initPreload();
  <textarea id="cam-out" readonly aria-label="Live preset"></textarea>
 </div>
 <script>
-let flip = 0;
-// re-apply the orbit so the draw distance grows to fit the ground and sky
+// model-viewer only recalculates its draw distance when max-camera-orbit changes,
+// so re-apply that limit (a trailing space counts as a change, same value)
 function refit() {
-  const v = document.getElementById('mv'), o = v.getCameraOrbit();
-  v.cameraOrbit = `${o.theta}rad ${o.phi}rad ${o.radius + (flip ^= 1) * 1e-4}m`;
+  const v = document.getElementById('mv'), m = v.getAttribute('max-camera-orbit') || 'auto auto auto';
+  v.setAttribute('max-camera-orbit', m.endsWith(' ') ? m.trimEnd() : m + ' ');
 }
 (() => {
   const $ = id => document.getElementById(id), mv = $('mv'), panel = $('cam-panel');
@@ -1578,7 +1578,7 @@ function refit() {
   <\script>
     document.getElementById('mini-viewer').addEventListener('environment-change', e => {
       const v = e.target;
-      setTimeout(() => { const o = v.getCameraOrbit(); v.cameraOrbit = o.theta + 'rad ' + o.phi + 'rad ' + (o.radius + 0.0001) + 'm'; }, 50);
+      setTimeout(() => v.setAttribute('max-camera-orbit', v.getAttribute('max-camera-orbit').trim() + (v.farToggle = v.farToggle ? '' : ' ')), 50);
     });
   <\/script>`;
     if ($('cam-out').value !== text) $('cam-out').value = text;
