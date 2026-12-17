@@ -757,6 +757,7 @@ model-viewer::part(default-progress-bar) {
         <button class="icon-btn active" id="light-studio" title="Studio 1 · Neutral"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3" fill="currentColor"/></svg></button>
         <button class="icon-btn" id="light-white" title="Studio 2 · White"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><rect x="7" y="9" width="10" height="6" rx="1"/></svg></button>
         <button class="icon-btn" id="light-dramatic" title="Studio 3 · Dramatic"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18h18M6 18a6 6 0 0 1 12 0M12 5v3M4.9 9.9l2.1 2.1M19.1 9.9L17 12"/></svg></button>
+        <button class="icon-btn" id="light-custom" title="Load your own HDRI"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></svg></button>
       </div>
     </div>
     <div class="grp">
@@ -1388,6 +1389,68 @@ async function initPreload() {
 }
 
 initPreload();
+</script>
+<style>
+#hdri-panel{position:fixed;top:72px;right:16px;z-index:1000;width:230px;padding:12px;border-radius:10px;background:rgba(20,20,22,.9);color:#eee;font:12px/1.4 system-ui,sans-serif;display:grid;gap:8px}
+#hdri-panel[hidden]{display:none}
+#hdri-panel select,#hdri-panel input[type=range]{width:100%}
+#hdri-panel .row{display:flex;gap:6px}
+#hdri-panel button{flex:1;padding:5px;border:1px solid #555;border-radius:6px;background:#2c2c30;color:#eee;cursor:pointer}
+</style>
+<input type="file" id="hdri-input" multiple accept=".hdr,.jpg,.jpeg,.png,.webp" hidden>
+<div id="hdri-panel" hidden>
+  <select id="hdri-list" aria-label="Loaded HDRIs"></select>
+  <div class="row"><button id="hdri-prev">‹ Prev</button><button id="hdri-next">Next ›</button><button id="hdri-add">Add…</button></div>
+  <label><input type="checkbox" id="hdri-bg" checked> Show as background</label>
+  <label>Exposure <span id="hdri-expv">1.00</span><input type="range" id="hdri-exp" min="0.2" max="2.5" step="0.05" value="1"></label>
+  <div id="hdri-msg" role="status"></div>
+</div>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const mv = $('mv'), list = $('hdri-list'), panel = $('hdri-panel'), btn = $('light-custom');
+  const studio = ['light-studio', 'light-white', 'light-dramatic'];
+  const backdrop = () => {
+    if ($('hdri-bg').checked && list.value) mv.setAttribute('skybox-image', list.value);
+    else mv.removeAttribute('skybox-image');
+  };
+  const apply = () => {
+    if (!list.value) return;
+    studio.forEach(id => $(id).classList.remove('active'));
+    btn.classList.add('active');
+    panel.hidden = false;
+    mv.setAttribute('environment-image', list.value);
+    mv.setAttribute('exposure', $('hdri-exp').value);
+    backdrop();
+  };
+  window.addHdris = files => {
+    let first = null, skipped = 0;
+    for (const f of files) {
+      if (/\.exr$/i.test(f.name)) { skipped++; continue; }
+      if (!/\.(hdr|jpe?g|png|webp)$/i.test(f.name)) continue;
+      // model-viewer spots HDR files by the ".hdr" ending, which blob links lack
+      const url = URL.createObjectURL(f) + (/\.hdr$/i.test(f.name) ? '#.hdr' : '');
+      list.add(new Option(f.name, url));
+      first = first || url;
+    }
+    $('hdri-msg').textContent = skipped ? 'EXR isn’t supported here. Use the .hdr version.' : '';
+    if (skipped) panel.hidden = false;
+    if (first) { list.value = first; apply(); }
+  };
+  const step = d => { const n = list.options.length; if (n) { list.selectedIndex = (list.selectedIndex + d + n) % n; apply(); } };
+  btn.onclick = () => { if (list.options.length) apply(); else $('hdri-input').click(); };
+  $('hdri-add').onclick = () => $('hdri-input').click();
+  $('hdri-input').onchange = e => { addHdris(e.target.files); e.target.value = ''; };
+  $('hdri-prev').onclick = () => step(-1);
+  $('hdri-next').onclick = () => step(1);
+  list.onchange = apply;
+  $('hdri-bg').onchange = backdrop;
+  $('hdri-exp').oninput = e => { mv.setAttribute('exposure', e.target.value); $('hdri-expv').textContent = (+e.target.value).toFixed(2); };
+  const leave = () => { panel.hidden = true; btn.classList.remove('active'); mv.removeAttribute('skybox-image'); };
+  studio.forEach(id => $(id).addEventListener('click', leave));
+  document.querySelectorAll('#studio-swatches .swatch').forEach(s => s.addEventListener('click', () => { $('hdri-bg').checked = false; backdrop(); }));
+  document.addEventListener('drop', e => addHdris(e.dataTransfer.files));
+})();
 </script>
 </body>
 </html>
