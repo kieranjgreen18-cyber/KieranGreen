@@ -37,30 +37,30 @@ const MODELS = [];  // optional extras: { src: "https://…/thing.glb", name: "T
 ═══════════════════════════════════════════════════ */
 @font-face {
   font-family: 'D-DIN';
-  src: url('assets/fonts/d-din-webfont.woff2') format('woff2'),
-       url('assets/fonts/d-din-webfont.woff') format('woff'),
-       url('assets/fonts/D-DIN.otf') format('opentype');
+  src: url('/assets/fonts/d-din-webfont.woff2') format('woff2'),
+       url('/assets/fonts/d-din-webfont.woff') format('woff'),
+       url('/assets/fonts/D-DIN.otf') format('opentype');
   font-weight: 300 400; font-style: normal; font-display: swap;
 }
 @font-face {
   font-family: 'D-DIN';
-  src: url('assets/fonts/d-din-italic-webfont.woff2') format('woff2'),
-       url('assets/fonts/d-din-italic-webfont.woff') format('woff'),
-       url('assets/fonts/D-DIN-Italic.otf') format('opentype');
+  src: url('/assets/fonts/d-din-italic-webfont.woff2') format('woff2'),
+       url('/assets/fonts/d-din-italic-webfont.woff') format('woff'),
+       url('/assets/fonts/D-DIN-Italic.otf') format('opentype');
   font-weight: 300 400; font-style: italic; font-display: swap;
 }
 @font-face {
   font-family: 'D-DIN';
-  src: url('assets/fonts/d-din-bold-webfont.woff2') format('woff2'),
-       url('assets/fonts/d-din-bold-webfont.woff') format('woff'),
-       url('assets/fonts/D-DIN-Bold.otf') format('opentype');
+  src: url('/assets/fonts/d-din-bold-webfont.woff2') format('woff2'),
+       url('/assets/fonts/d-din-bold-webfont.woff') format('woff'),
+       url('/assets/fonts/D-DIN-Bold.otf') format('opentype');
   font-weight: 700; font-style: normal; font-display: swap;
 }
 @font-face {
   font-family: 'D-DIN Condensed';
-  src: url('assets/fonts/d-dincondensed-webfont.woff2') format('woff2'),
-       url('assets/fonts/d-dincondensed-webfont.woff') format('woff'),
-       url('assets/fonts/D-DINCondensed.otf') format('opentype');
+  src: url('/assets/fonts/d-dincondensed-webfont.woff2') format('woff2'),
+       url('/assets/fonts/d-dincondensed-webfont.woff') format('woff'),
+       url('/assets/fonts/D-DINCondensed.otf') format('opentype');
   /* font-display: swap — D-DIN Condensed is the heading font used for the nav
      logo, nav links, project titles, and all heading/micro text. 'swap' ensures
      the font renders as soon as it loads on cold visits instead of the 'optional'
@@ -69,9 +69,9 @@ const MODELS = [];  // optional extras: { src: "https://…/thing.glb", name: "T
 }
 @font-face {
   font-family: 'D-DIN Condensed';
-  src: url('assets/fonts/d-dincondensed-bold-webfont.woff2') format('woff2'),
-       url('assets/fonts/d-dincondensed-bold-webfont.woff') format('woff'),
-       url('assets/fonts/D-DINCondensed-Bold.otf') format('opentype');
+  src: url('/assets/fonts/d-dincondensed-bold-webfont.woff2') format('woff2'),
+       url('/assets/fonts/d-dincondensed-bold-webfont.woff') format('woff'),
+       url('/assets/fonts/D-DINCondensed-Bold.otf') format('opentype');
   font-weight: 700; font-style: normal; font-display: swap;
 }
 /* ═══════════════════════════════════════════════════
@@ -1607,18 +1607,6 @@ function refit() {
   $('c-f').oninput = e => { mv.fieldOfView = e.target.value + 'deg'; mv.jumpCameraToGoal(); };
   $('c-y').oninput = e => { unlock(); const t = mv.getCameraTarget(); mv.cameraTarget = `${t.x}m ${e.target.value}m ${t.z}m`; mv.jumpCameraToGoal(); };
   $('c-turn').oninput = e => { if (mv.autoRotate) $('rotate-btn').click(); mv.resetTurntableRotation(e.target.value * Math.PI / 180); };
-  $('cam-car').onclick = () => {
-    unlock();
-    const o = mv.getCameraOrbit();
-    mv.cameraTarget = 'auto auto auto'; mv.fieldOfView = 'auto';
-    mv.cameraOrbit = `${o.theta}rad ${o.phi}rad auto`;
-    mv.jumpCameraToGoal();
-  };
-  $('cam-face').onclick = () => {
-    unlock(); if (mv.autoRotate) $('rotate-btn').click();
-    mv.cameraTarget = 'auto auto auto'; mv.fieldOfView = 'auto';
-    mv.cameraOrbit = `${mv.turntableRotation + Math.PI / 4}rad 75deg auto`;
-  };
   $('cam-save').onclick = () => {
     sync();
     const link = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([$('cam-out').value], { type: 'text/plain' })), download: 'viewer-preset.txt' });
@@ -2122,6 +2110,108 @@ function dress(){
 }
 new MutationObserver(dress).observe(document.body,{childList:true,subtree:true});dress();
 document.querySelector('#studio-swatches [data-color="#2a2a2a"]').click();isDarkUI=true;
+})();
+</script>
+<style>
+#gb{position:fixed;inset:0;width:100%;height:100%;z-index:40;pointer-events:none;display:none;font:700 10px 'D-DIN Condensed',sans-serif}
+#gb.on{display:block}
+#gb g[data-h]{pointer-events:all;cursor:grab;touch-action:none;color:var(--c-accent)}
+#gb g[data-h="y"]{color:var(--c-accent-hi)}#gb g[data-h="z"],#gb g[data-h="r"]{color:#96a8aa}
+#gb g[data-h]:hover{color:#edeeed}
+#gb path{fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round}
+#gb .hit{stroke:transparent;stroke-width:14}
+#gb circle{fill:currentColor}#gb text{fill:currentColor}
+#hdri-panel .chip:disabled{opacity:.3;cursor:default}
+</style>
+<svg id="gb"><g data-h="r"></g><g data-h="x"></g><g data-h="y"></g><g data-h="z"></g><g data-h="c"></g></svg>
+<script>
+(()=>{
+const $=id=>document.getElementById(id),mv=$('mv'),gb=$('gb');
+let off={x:0,y:0,z:0},sky={x:0,z:0},yaw=0,lift=false,base=null;
+const scene=()=>{const s=Object.getOwnPropertySymbols(mv).find(s=>/^\$?scene$/.test(s.description||''));return s&&mv[s]};
+const grounded=()=>$('hdri-ground').classList.contains('active')&&$('hdri-bg').classList.contains('active');
+function hook(){
+  const s=scene();if(!s||s.hooked)return s;s.hooked=true;
+  const orig=s.updateTarget.bind(s);
+  s.updateTarget=d=>{const r=orig(d),g=s.groundedSkybox,t=s.target.position;g.position.x=-t.x+sky.x;g.position.z=-t.z+sky.z;return r};
+  return s;
+}
+const centre=()=>{const c=mv.getBoundingBoxCenter();return{x:c.x+off.x,y:c.y+off.y,z:c.z+off.z}};
+function apply(){
+  const s=hook(),m=s?.model||s?._model;if(!m)return;
+  base??={p:m.position.clone(),r:m.rotation.y};
+  const c=mv.getBoundingBoxCenter(),min=c.y-mv.getDimensions().y/2;
+  if(lift)off.y=grounded()?-min:0;
+  const cos=Math.cos(yaw),sin=Math.sin(yaw);
+  m.position.set(base.p.x+off.x+c.x-(c.x*cos+c.z*sin),base.p.y+off.y,base.p.z+off.z+c.z-(c.z*cos-c.x*sin));
+  m.rotation.y=base.r+yaw;
+  if(s.shadow){s.shadow.position.set(c.x+off.x,min+off.y,c.z+off.z);s.shadow.rotation.y=yaw}
+  s.updateTarget(0);s.queueRender();
+}
+function reset(){off={x:0,y:0,z:0};sky={x:0,z:0};yaw=0;apply()}
+mv.addEventListener('load',()=>{base=null;reset()});
+$('reset-btn').addEventListener('click',reset);
+// camera moves to the car; car and ground stay where they are
+$('cam-face').onclick=()=>{
+  if(!hook())return;
+  const from=mv.getCameraTarget(),c=centre();
+  sky.x+=from.x-c.x;sky.z+=from.z-c.z;
+  mv.cameraTarget=`${c.x}m ${c.y}m ${c.z}m`;mv.jumpCameraToGoal();apply();
+};
+// car moves to the camera; camera and ground stay where they are
+$('cam-car').onclick=()=>{const t=mv.getCameraTarget(),c=mv.getBoundingBoxCenter();off.x=t.x-c.x;off.z=t.z-c.z;apply()};
+
+const chip=document.createElement('button');chip.className='icon-btn chip';chip.textContent='Car on ground';
+$('hdri-ground').after(chip);
+chip.onclick=()=>{lift=!lift;if(!lift)off.y=0;apply()};
+const state=()=>{chip.disabled=!grounded();chip.classList.toggle('active',lift&&grounded());apply()};
+['hdri-ground','hdri-bg','light-studio','light-white','light-dramatic','light-custom'].forEach(id=>$(id).addEventListener('click',()=>setTimeout(state)));
+chip.addEventListener('click',state);chip.disabled=true;
+
+const btn=document.createElement('button');btn.className='icon-btn';btn.title='Gumball';btn.setAttribute('aria-label','Gumball');
+btn.innerHTML='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 14V3m0 11 8 5m-8-5-8 5M9 6l3-3 3 3"/></svg>';
+$('cam-btn').after(btn);
+let on=false,pts=null,drag=null;
+function proj(v){
+  const s=scene(),r=mv.getBoundingClientRect(),p=s.camera.position.clone().set(v.x,v.y,v.z).applyMatrix4(s.target.matrixWorld).project(s.camera);
+  return{x:r.left+(p.x+1)/2*r.width,y:r.top+(1-p.y)/2*r.height};
+}
+const line=d=>`<path class="hit" d="${d}"/><path d="${d}"/>`;
+function draw(){
+  if(!on)return;requestAnimationFrame(draw);
+  if(!mv.loaded||!scene())return;
+  const c=centre(),L=mv.getCameraOrbit().radius*Math.tan(mv.getFieldOfView()*Math.PI/360)*.4,o=proj(c);
+  pts={o,L};
+  for(const k of['x','y','z']){
+    const e=proj({...c,[k]:c[k]+L});pts[k]={x:e.x-o.x,y:e.y-o.y};
+    gb.querySelector(`[data-h=${k}]`).innerHTML=line(`M${o.x} ${o.y}L${e.x} ${e.y}`)+`<circle cx="${e.x}" cy="${e.y}" r="4"/><text x="${e.x+7}" y="${e.y-5}">${k.toUpperCase()}</text>`;
+  }
+  const ring=Array.from({length:49},(_,i)=>{const a=i*Math.PI/24,q=proj({x:c.x+Math.cos(a)*L*.7,y:c.y,z:c.z+Math.sin(a)*L*.7});return`${i?'L':'M'}${q.x} ${q.y}`}).join('');
+  gb.querySelector('[data-h=r]').innerHTML=line(ring);
+  gb.querySelector('[data-h=c]').innerHTML=`<circle cx="${o.x}" cy="${o.y}" r="6"/>`;
+}
+btn.onclick=()=>{on=!on;btn.classList.toggle('active',on);gb.classList.toggle('on',on);if(on){if(mv.autoRotate)$('rotate-btn').click();hook();draw()}};
+const angle=e=>Math.atan2(e.clientY-pts.o.y,e.clientX-pts.o.x);
+gb.addEventListener('pointerdown',e=>{
+  const k=e.target.closest('[data-h]')?.dataset.h;if(!k||!pts)return;
+  e.preventDefault();gb.setPointerCapture(e.pointerId);
+  drag={k,x:e.clientX,y:e.clientY,off:{...off},yaw,a:angle(e),p:pts};
+});
+gb.addEventListener('pointermove',e=>{
+  if(!drag)return;
+  const{k,p}=drag,dx=e.clientX-drag.x,dy=e.clientY-drag.y;
+  if(k==='r')yaw=drag.yaw+(angle(e)-drag.a)*(mv.getCameraOrbit().phi<Math.PI/2?-1:1);
+  else if(k==='c'){
+    const det=p.x.x*p.z.y-p.x.y*p.z.x;if(Math.abs(det)<1)return;
+    off.x=drag.off.x+(dx*p.z.y-dy*p.z.x)/det*p.L;off.z=drag.off.z+(p.x.x*dy-p.x.y*dx)/det*p.L;
+  }else{
+    const v=p[k],len=v.x*v.x+v.y*v.y;if(len<16)return;
+    if(k==='y'){lift=false;chip.classList.remove('active')}
+    off[k]=drag.off[k]+(dx*v.x+dy*v.y)/len*p.L;
+  }
+  apply();
+});
+['pointerup','pointercancel'].forEach(t=>gb.addEventListener(t,()=>{drag=null}));
 })();
 </script>
 </body>
