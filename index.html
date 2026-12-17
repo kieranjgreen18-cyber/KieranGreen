@@ -146,6 +146,7 @@
 <main id="main-content">
 <section class="hero" id="top" aria-labelledby="hero-heading">
 
+   <!-- needs: assets/images/urban_street_04_4k.hdr -->
   <model-viewer
     id="mini-viewer"
     src="assets/models/minisite.glb"
@@ -154,25 +155,34 @@
     auto-rotate
     auto-rotate-delay="0"
     rotation-per-second="3deg"
-    environment-image="assets/images/hero-light.hdr"
-    skybox-image="assets/images/hero-pano.jpg"
-    shadow-intensity="1.1"
+    environment-image="assets/images/urban_street_04_4k.hdr"
+    skybox-image="assets/images/urban_street_04_4k.hdr"
+    skybox-height="3.265m"
+    camera-orbit="-135.3deg 87.29deg 13.167m"
+    camera-target="1.242m 1.484m 8.753m"
+    field-of-view="28.5deg"
+    min-field-of-view="25.5deg"
+    max-field-of-view="31.5deg"
+    min-camera-orbit="auto 81.29deg 10.533m"
+    max-camera-orbit="auto 93.29deg 15.8m"
+    orientation="0deg 0deg -102.67deg"
+    exposure="1.2"
+    shadow-intensity="2.5"
     shadow-softness="1"
-    exposure="1.15"
-    camera-orbit="-20deg 86deg 50%"
-    min-camera-orbit="auto 82deg auto"
-    max-camera-orbit="auto 98deg auto"
-    field-of-view="27deg"
-    min-field-of-view="24deg"
-    max-field-of-view="30deg"
+    tone-mapping="neutral"
     interaction-prompt="none"
     ar
     ar-modes="webxr scene-viewer quick-look"
     loading="eager"
-    tone-mapping="aces"
     reveal="auto"
     performance="high"
   ></model-viewer>
+  <script>
+    document.getElementById('mini-viewer').addEventListener('environment-change', e => {
+      const v = e.target;
+      setTimeout(() => v.setAttribute('max-camera-orbit', v.getAttribute('max-camera-orbit').trim() + (v.farToggle = v.farToggle ? '' : ' ')), 50);
+    });
+  </script>
 
   <div class="hero-vignette" aria-hidden="true"></div>
 
