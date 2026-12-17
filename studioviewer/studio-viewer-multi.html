@@ -708,7 +708,7 @@ model-viewer::part(default-progress-bar) {
 <body>
 
 <div id="viewer-wrap">
-  <model-viewer id="mv" tone-mapping="neutral" camera-controls shadow-intensity="1.4" exposure="1.1" environment-image="https://modelviewer.dev/shared-assets/environments/neutral.hdr" auto-rotate-delay="1200"></model-viewer>
+  <model-viewer id="mv" tone-mapping="neutral" camera-controls shadow-intensity="1.4" exposure="1.1" environment-image="https://modelviewer.dev/shared-assets/environments/neutral.hdr" auto-rotate-delay="1200" disable-pan></model-viewer>
   <div id="studio-floor"></div>
 </div>
 
@@ -791,7 +791,7 @@ model-viewer::part(default-progress-bar) {
       <button class="icon-btn" id="darkmode-btn" title="Toggle dark UI"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg></button>
       <button class="icon-btn" id="rotate-btn" title="Auto rotate"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg></button>
       <button class="icon-btn" id="cam-btn" title="Camera and presets"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.5"/></svg></button>
-      <button class="icon-btn" id="reset-btn" title="Reset camera"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8V5a2 2 0 0 1 2-2h3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3"/><circle cx="12" cy="12" r="2.5"/></svg></button>
+      <button class="icon-btn" id="reset-btn" title="Reset camera and car"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8V5a2 2 0 0 1 2-2h3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3"/><circle cx="12" cy="12" r="2.5"/></svg></button>
       <button class="icon-btn" id="qr-btn" title="QR code for this model"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect width="5" height="5" x="3" y="3" rx="1"/><rect width="5" height="5" x="16" y="3" rx="1"/><rect width="5" height="5" x="3" y="16" rx="1"/><path d="M21 16h-3a2 2 0 0 0-2 2v3M21 21v.01M12 7v3a2 2 0 0 1-2 2H7M3 12h.01M12 3h.01M12 16v.01M16 12h1M21 12v.01M12 21v-1"/></svg></button>
       <button class="icon-btn" id="open-btn" title="Upload model"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></svg></button>
     </div>
@@ -984,6 +984,7 @@ function hexToRgb01(hex) {
 // ── MODEL SWITCHING ──
 function switchTo(idx) {
   if (idx < 0 || idx >= modelList.length) return;
+  if (window.rig && modelList[idx] && mv.src !== modelList[idx].src) rig.leaving();
   activeIndex = idx;
   const entry = modelList[idx];
   mv.src = entry.src;
@@ -1199,13 +1200,14 @@ Object.entries(LIGHT_IDS).forEach(([env, id]) => {
 //  ROTATE TOGGLE (model-viewer handles pause-on-drag + auto-resume via auto-rotate-delay)
 const rotateBtn = document.getElementById('rotate-btn');
 rotateBtn.addEventListener('click', () => {
-  autoRotating = !autoRotating;
-  mv.autoRotate = autoRotating;
-  rotateBtn.classList.toggle('active', autoRotating);
+  // the rig drives the rotation (car turns on the spot, or the camera orbits a locked car)
+  if (window.rig) rig.setSpin(!rig.spin);
+  else { autoRotating = !autoRotating; mv.autoRotate = autoRotating; rotateBtn.classList.toggle('active', autoRotating); }
 });
 
 // ── RESET CAMERA ──
 document.getElementById('reset-btn').addEventListener('click', () => {
+  if (window.rig && rig.ready) { rig.reset(); return; }   // camera, focus point, car position and rotation
   mv.cameraOrbit = 'auto auto auto';
   mv.fieldOfView = 'auto';
   mv.jumpCameraToGoal();
@@ -1421,7 +1423,7 @@ initPreload();
   <div class="row"><select id="hdri-list" aria-label="Loaded HDRIs"></select></div>
   <div class="row"><button class="icon-btn" id="hdri-prev" title="Previous"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button><button class="icon-btn" id="hdri-next" title="Next"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></button><button class="icon-btn" id="hdri-add" title="Add HDRIs"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></button><button class="icon-btn" id="hdri-del" title="Remove this HDRI"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></button></div></div>
  <div class="paint-group"><span class="paint-label">Scene</span>
-  <div class="row"><button class="icon-btn chip active" id="hdri-bg">Backdrop</button><button class="icon-btn chip" id="hdri-ground">Ground</button><button class="icon-btn chip" id="hdri-lock" title="Drag spins the car, scene stays still">Lock view</button></div></div>
+  <div class="row"><button class="icon-btn chip active" id="hdri-bg">Backdrop</button><button class="icon-btn chip" id="hdri-ground">Ground</button><button class="icon-btn chip" id="hdri-lock" title="Camera is frozen. Dragging turns the car on the spot.">Lock camera</button></div></div>
  <div class="paint-group"><span class="paint-label">Exposure</span><input type="range" id="hdri-exp" min="0.2" max="2.5" step="0.05" value="1"></div>
  <div class="paint-group"><span class="paint-label">Camera height on ground</span><input type="range" id="hdri-h" min="0.5" max="6" step="0.05" value="1.1"></div>
  <div id="hdri-msg" role="status"></div>
@@ -1448,6 +1450,7 @@ initPreload();
   let saved = null, lastX = null;
   const lock = v => {
     if (v === !!saved) return;
+    if (v && window.rig && rig.lock) rig.setLock(false);   // Lock car and Lock camera are opposites
     const keys = ['min-camera-orbit', 'max-camera-orbit'];
     if (v) {
       saved = keys.map(k => mv.getAttribute(k));
@@ -1463,7 +1466,7 @@ initPreload();
   window.addEventListener('pointerup', () => { lastX = null; });
   mv.addEventListener('pointermove', e => {
     if (!saved || lastX === null) return;
-    mv.resetTurntableRotation(mv.turntableRotation + (e.clientX - lastX) * 0.008);
+    rig.setYaw(rig.yaw + (e.clientX - lastX) * 0.008);   // about the car's own centre
     lastX = e.clientX;
   });
   const apply = () => {
@@ -1525,6 +1528,7 @@ initPreload();
 #cam-panel input[type=range]{width:100%;accent-color:var(--c-accent);margin-bottom:6px}
 #cam-panel .row{display:flex;gap:var(--s-1)}
 #cam-panel .chip{width:auto;flex:1;font:700 9px var(--f-body);letter-spacing:var(--ls-stencil);text-transform:uppercase}
+#cam-panel .cp-h{margin-top:10px;color:var(--ui-text);font-weight:700}
 #cam-out{width:100%;box-sizing:border-box;height:120px;margin:var(--s-1) 0;font:10px/1.5 ui-monospace,monospace;background:transparent;color:var(--ui-text);border:1px solid var(--ui-border);border-radius:8px;white-space:pre;resize:vertical}
 @media (min-width:761px){
  #paint-tray,#hdri-panel,#cam-panel,#qr-tray{top:var(--s-2);right:var(--s-2);left:auto;bottom:auto;margin:0;max-height:calc(100vh - 32px);overflow:auto;cursor:move;touch-action:none}
@@ -1534,8 +1538,11 @@ initPreload();
  #paint-tray::before,#hdri-panel::before,#cam-panel::before,#qr-tray::before{content:"";display:block;width:36px;height:4px;border-radius:2px;margin:0 auto 10px;background:var(--ui-muted);opacity:.5}
 }
 </style>
-<div id="cam-panel"><span class="paint-label">Orbit</span><input type="range" id="c-th" min="-180" max="180" step="1"><span class="paint-label">Tilt</span><input type="range" id="c-ph" min="30" max="100" step="0.5"><span class="paint-label">Distance</span><input type="range" id="c-r" min="1" max="10" step="0.1"><span class="paint-label">Lens (field of view)</span><input type="range" id="c-f" min="10" max="45" step="0.5"><span class="paint-label">Look height</span><input type="range" id="c-y" min="0" max="1" step="0.01"><span class="paint-label">Car rotation</span><input type="range" id="c-turn" min="-180" max="180" step="1">
- <div class="row"><button class="icon-btn chip" id="cam-face">Snap camera to car</button><button class="icon-btn chip" id="cam-car">Snap car to camera</button><button class="icon-btn chip" id="cam-save">Save .txt</button></div>
+<div id="cam-panel"><span class="paint-label">Orbit</span><input type="range" id="c-th" min="-180" max="180" step="1"><span class="paint-label">Tilt</span><input type="range" id="c-ph" min="30" max="100" step="0.5"><span class="paint-label">Distance</span><input type="range" id="c-r" min="1" max="10" step="0.1"><span class="paint-label">Lens (field of view)</span><input type="range" id="c-f" min="10" max="45" step="0.5">
+ <span class="paint-label cp-h" title="The point the camera looks at and orbits. Right-drag or Shift-drag on the model also moves it.">Camera focus point</span><span class="paint-label">Focus X</span><input type="range" id="c-x" min="-10" max="10" step="0.01"><span class="paint-label">Focus height</span><input type="range" id="c-y" min="0" max="1" step="0.01"><span class="paint-label">Focus Z</span><input type="range" id="c-z" min="-10" max="10" step="0.01">
+ <span class="paint-label cp-h">Car</span><span class="paint-label">Car X</span><input type="range" id="k-x" min="-10" max="10" step="0.01"><span class="paint-label">Car Z</span><input type="range" id="k-z" min="-10" max="10" step="0.01"><span class="paint-label">Car rotation</span><input type="range" id="c-turn" min="-180" max="180" step="1"><span class="paint-label">Spin speed (degrees per second)</span><input type="range" id="c-spd" min="0.5" max="30" step="0.5" value="3">
+ <div class="row"><button class="icon-btn chip" id="cam-lock" title="Car stays still. Auto-rotate and the export orbit the camera around it instead of turning the car.">Lock car</button><button class="icon-btn chip" id="cam-save">Save .txt</button></div>
+ <div class="row" style="margin-top:var(--s-1)"><button class="icon-btn chip" id="cam-face" title="Move the camera focus onto the car. The car stays where it is.">Snap camera to car</button><button class="icon-btn chip" id="cam-car" title="Move the car onto the camera focus. The camera stays where it is.">Snap car to camera</button></div>
  <textarea id="cam-out" readonly aria-label="Live preset"></textarea>
 </div>
 <script>
@@ -1545,70 +1552,283 @@ function refit() {
   const v = document.getElementById('mv'), m = v.getAttribute('max-camera-orbit') || 'auto auto auto';
   v.setAttribute('max-camera-orbit', m.endsWith(' ') ? m.trimEnd() : m + ' ');
 }
+
+/* ═══════════════════════════════════════════════════════════════════════
+   RIG: car position / car rotation / camera focus, as one small model.
+
+   model-viewer 4.x spins the whole scene about the camera's focus point, so
+   a car that isn't at the focus point swings around it instead of turning in
+   place. The rig keeps three things independent:
+     • the car     : an X/Z offset from where the file puts it, plus a yaw
+                     that is always about the car's own centre
+     • the focus   : the point the camera looks at and orbits
+     • the camera  : orbit / tilt / distance / lens (read live from model-viewer)
+   and works out the one camera-target model-viewer needs to show that.
+
+   World = the GLB file's own coordinates (what camera-target uses).
+     C0  car centre as the file has it        d  car offset        C = C0 + d
+     T   camera focus                         a  car yaw
+   What the scene shows for a model point p is  Rot(a)(p - C0) + C + ... - T,
+   which model-viewer gets from a scene yaw of a and a camera-target of
+        C0 - Rot(-a)(C - T)
+   The same maths gives the static attributes for the code export.
+   ═══════════════════════════════════════════════════════════════════════ */
 (() => {
   const $ = id => document.getElementById(id), mv = $('mv'), panel = $('cam-panel');
-  const deg = r => r * 180 / Math.PI, n = (x, d = 2) => +x.toFixed(d);
-  mv.addEventListener('environment-change', () => setTimeout(refit, 50));
-  const sync = () => {
-    if (!panel.classList.contains('open') || !mv.loaded) return;
-    const o = mv.getCameraOrbit(), t = mv.getCameraTarget(), d = mv.getDimensions(), c = mv.getBoundingBoxCenter();
-    const size = Math.hypot(d.x, d.y, d.z), f = mv.getFieldOfView();
-    const turn = ((deg(mv.turntableRotation) + 180) % 360 + 360) % 360 - 180;
-    const theta = ((deg(o.theta) + 180) % 360 + 360) % 360 - 180;
-    const put = (id, v, a, b) => { const el = $(id); if (a !== undefined) { el.min = a; el.max = b; el.step = (b - a) / 500; } if (document.activeElement !== el) el.value = v; };
-    put('c-th', theta); put('c-ph', deg(o.phi)); put('c-r', o.radius, size * .6, size * 15); put('c-f', f); put('c-y', t.y, c.y - d.y, c.y + d.y); put('c-turn', turn);
-    const asset = u => { const hit = [...$('hdri-list').options].find(x => x.value === u); return hit ? 'assets/images/' + hit.text : u; };
-    const sky = mv.getAttribute('skybox-image'), h = mv.getAttribute('skybox-height'), ph = deg(o.phi);
+  const deg = r => r * 180 / Math.PI, rad = d => d * Math.PI / 180, n = (x, d = 2) => +(+x).toFixed(d);
+  const wrap = a => ((a + 180) % 360 + 360) % 360 - 180;
+  const rotY = (a, v) => [v[0] * Math.cos(a) + v[2] * Math.sin(a), v[1], -v[0] * Math.sin(a) + v[2] * Math.cos(a)];
+  const nums = s => (String(s).match(/-?\d*\.?\d+(?:e[-+]?\d+)?/gi) || []).map(Number);
+  const HOLD_MS = 1200;   // pause auto-rotate this long after the person lets go
+
+  const rig = window.rig = {
+    ready: false, entry: null,
+    C0: [0, 0, 0],            // car centre as the file has it
+    car: { x: 0, z: 0 },      // car offset (metres)
+    yaw: 0,                   // car rotation about its own centre (radians)
+    T: [0, 0, 0],             // camera focus point
+    lock: false, spin: false, speed: 3,
+
+    centre() { return [this.C0[0] + this.car.x, this.C0[1], this.C0[2] + this.car.z]; },
+    offset() { const C = this.centre(); return [C[0] - this.T[0], C[1] - this.T[1], C[2] - this.T[2]]; },
+    aim(a = this.yaw) { const w = rotY(-a, this.offset()); return [this.C0[0] - w[0], this.C0[1] - w[1], this.C0[2] - w[2]]; },
+
+    // yaw and camera-target always change together, so the car never slips off its pivot
+    apply(jump = true) {
+      if (!this.ready) return;
+      const t = this.aim();
+      mv.resetTurntableRotation(this.yaw);
+      mv.cameraTarget = `${t[0]}m ${t[1]}m ${t[2]}m`;
+      if (jump) mv.jumpCameraToGoal();
+    },
+    setYaw(a) { this.yaw = a; this.apply(); },
+    setCar(x, z) { this.car.x = x; this.car.z = z; this.apply(); },
+    setFocus(x, y, z) { this.T = [x, y, z]; this.apply(); },
+    focusOnCar() { this.T = this.centre(); this.apply(); },
+    carToFocus() { this.car.x = this.T[0] - this.C0[0]; this.car.z = this.T[2] - this.C0[2]; this.apply(); },
+
+    setSpin(b) {
+      this.spin = !!b; th = null;
+      autoRotating = this.spin;                      // main script's flag
+      $('rotate-btn').classList.toggle('active', this.spin);
+      mv.autoRotate = false;                         // the rig drives the rotation itself
+    },
+    setLock(b) {
+      this.lock = !!b; th = null;
+      $('cam-lock').classList.toggle('active', this.lock);
+      if (this.lock && $('hdri-lock').classList.contains('active')) $('hdri-lock').click();
+    },
+    reset() {
+      if (!this.ready) return;
+      this.car = { x: 0, z: 0 }; this.yaw = 0; this.T = [...this.C0];
+      mv.cameraOrbit = 'auto auto auto'; mv.fieldOfView = 'auto';
+      this.apply();
+    },
+
+    snapshot() {
+      if (!this.ready) return null;
+      const o = mv.getCameraOrbit();
+      return {
+        car: { x: n(this.car.x, 4), z: n(this.car.z, 4), yaw: n(deg(this.yaw), 4) },
+        cam: { orbit: `${o.theta}rad ${o.phi}rad ${o.radius}m`, fov: `${mv.getFieldOfView()}deg`,
+               target: { x: this.T[0], y: this.T[1], z: this.T[2] } },
+        lock: this.lock, spin: this.spin, speed: this.speed
+      };
+    },
+    restore(s, legacy) {
+      let orbit = 'auto auto auto', fov = 'auto';
+      this.car = { x: 0, z: 0 }; this.yaw = 0; this.T = [...this.C0];
+      if (s) {
+        const f = v => Number.isFinite(+v) ? +v : 0;
+        this.car = { x: f(s.car?.x), z: f(s.car?.z) }; this.yaw = rad(f(s.car?.yaw));
+        const t = s.cam?.target;
+        this.T = t && [t.x, t.y, t.z].every(v => Number.isFinite(+v)) ? [+t.x, +t.y, +t.z] : this.centre();
+        orbit = s.cam?.orbit || orbit; fov = s.cam?.fov || fov;
+        this.speed = +s.speed > 0 ? +s.speed : 3;
+        this.setLock(s.lock); this.setSpin(s.spin);
+      } else if (legacy) {                           // bundles saved before the rig existed
+        const t = nums(legacy.target || '');
+        if (t.length === 3) this.T = t;
+        orbit = legacy.orbit || orbit; fov = legacy.fov || fov;
+        this.setLock(false); this.setSpin(false);
+      }
+      mv.cameraOrbit = orbit; mv.fieldOfView = fov;
+      this.apply();
+      if (panel.classList.contains('open')) syncSoon();
+    },
+    // called just before another model is loaded
+    leaving() {
+      if (this.entry && this.ready) this.entry.rigState = this.snapshot();
+      this.ready = false;
+      mv.resetTurntableRotation(0);
+      mv.cameraTarget = 'auto';                      // so the new model frames from its own centre
+      mv.cameraOrbit = 'auto auto auto'; mv.fieldOfView = 'auto';
+    }
+  };
+
+  // a model finished loading: measure it, then restore whatever was saved for it
+  mv.addEventListener('load', async () => {
+    await mv.updateComplete;
+    await new Promise(r => requestAnimationFrame(r));   // let the other load handlers finish first
+    const c = mv.getBoundingBoxCenter(), en = modelList[activeIndex];
+    rig.C0 = [c.x, c.y, c.z]; rig.entry = en || null; rig.ready = true;
+    rig.restore(en?.preset?.rig || en?.rigState, en?.preset?.camera);
+  });
+
+  /* ── auto-rotate: the rig drives it, so car and target move in the same step ── */
+  let hold = 0, last = performance.now(), th = null, down = false;
+  mv.addEventListener('camera-change', e => { if (e.detail?.source === 'user-interaction') { hold = performance.now() + HOLD_MS; th = null; } });
+  mv.addEventListener('pointerdown', () => { down = true; });
+  const released = () => { if (down) { down = false; hold = performance.now() + HOLD_MS; th = null; } };
+  addEventListener('pointerup', released); addEventListener('pointercancel', released);
+  (function frame(now) {
+    requestAnimationFrame(frame);
+    const dt = Math.min(now - last, 100) / 1000; last = now;
+    if (!rig.ready || !mv.loaded || !rig.spin || down || now < hold || !dt) return;
+    if (rig.lock) {                                   // car stays put, camera goes round it
+      const o = mv.getCameraOrbit();
+      th = (th ?? o.theta) + rad(rig.speed) * dt;
+      mv.cameraOrbit = `${th}rad ${o.phi}rad ${o.radius}m`;
+    } else {                                          // car turns on the spot
+      rig.yaw += rad(rig.speed) * dt; rig.apply();
+    }
+  })(performance.now());
+
+  /* ── pan: right-drag or Shift-drag moves the focus point (model-viewer's own pan is off) ── */
+  const unlock = () => { if ($('hdri-lock').classList.contains('active')) $('hdri-lock').click(); };
+  let pan = null;
+  mv.addEventListener('contextmenu', e => e.preventDefault());
+  mv.addEventListener('pointerdown', e => {
+    if (!rig.ready || !(e.button === 2 || (e.button === 0 && e.shiftKey))) return;
+    e.preventDefault(); e.stopPropagation(); unlock();
+    pan = { x: e.clientX, y: e.clientY, T: [...rig.T] };
+    try { mv.setPointerCapture(e.pointerId); } catch (_) {}
+  }, true);
+  mv.addEventListener('pointermove', e => {
+    if (!pan) return;
+    const o = mv.getCameraOrbit(), mpp = 2 * o.radius * Math.tan(rad(mv.getFieldOfView()) / 2) / (mv.clientHeight || 1);
+    const dx = (e.clientX - pan.x) * mpp, dy = (e.clientY - pan.y) * mpp;
+    const sT = Math.sin(o.theta), cT = Math.cos(o.theta), sP = Math.sin(o.phi), cP = Math.cos(o.phi);
+    const right = [cT, 0, -sT], up = [-cP * sT, sP, -cP * cT];      // camera's right and up, in world axes
+    rig.setFocus(pan.T[0] - right[0] * dx + up[0] * dy, pan.T[1] - right[1] * dx + up[1] * dy, pan.T[2] - right[2] * dx + up[2] * dy);
+  });
+  ['pointerup', 'pointercancel'].forEach(t => mv.addEventListener(t, () => { pan = null; }));
+
+  /* ── live code block ── */
+  const asset = u => { const hit = [...$('hdri-list').options].find(x => x.value === u); return hit ? 'assets/images/' + hit.text : u; };
+  function codeText() {
+    const o = mv.getCameraOrbit(), f = mv.getFieldOfView(), ph = deg(o.phi), theta = wrap(deg(o.theta)), r = o.radius;
+    const yawDeg = wrap(deg(rig.yaw)), V = rig.offset(), P = rotY(rig.yaw, rig.C0);
+    const Te = [P[0] - V[0], P[1] - V[1], P[2] - V[2]];             // camera-target for a car turned by its yaw
+    const sky = mv.getAttribute('skybox-image'), h = mv.getAttribute('skybox-height');
     const a = { 'environment-image': asset(mv.getAttribute('environment-image')) };
     if (sky) { a['skybox-image'] = asset(sky); if (parseFloat(h) > 0) a['skybox-height'] = h; }
     Object.assign(a, {
-      'camera-orbit': `${n(theta)}deg ${n(ph)}deg ${n(o.radius, 3)}m`,
-      'camera-target': `${n(t.x, 3)}m ${n(t.y, 3)}m ${n(t.z, 3)}m`,
+      'camera-orbit': `${n(theta)}deg ${n(ph)}deg ${n(r, 3)}m`,
+      'camera-target': `${n(Te[0], 3)}m ${n(Te[1], 3)}m ${n(Te[2], 3)}m`,
       'field-of-view': `${n(f)}deg`, 'min-field-of-view': `${n(f - 3)}deg`, 'max-field-of-view': `${n(f + 3)}deg`,
-      'min-camera-orbit': `auto ${n(ph - 6)}deg auto`, 'max-camera-orbit': `auto ${n(ph + 6)}deg auto`,
-      'orientation': `0deg 0deg ${n(turn)}deg`,
+      'min-camera-orbit': `auto ${n(ph - 6)}deg ${n(r * .8, 3)}m`, 'max-camera-orbit': `auto ${n(ph + 6)}deg ${n(r * 1.2, 3)}m`,
+      'orientation': `0deg 0deg ${n(yawDeg, 3)}deg`,
       'exposure': mv.getAttribute('exposure'),
       'shadow-intensity': mv.getAttribute('shadow-intensity'),
       'shadow-softness': mv.getAttribute('shadow-softness') || '1',
       'tone-mapping': mv.getAttribute('tone-mapping')
     });
-    // the whole hero tag, so it can be pasted straight over the one in index.html
-    const r = o.radius;
-    a['min-camera-orbit'] = `auto ${n(ph - 6)}deg ${n(r * .8, 3)}m`;
-    a['max-camera-orbit'] = `auto ${n(ph + 6)}deg ${n(r * 1.2, 3)}m`;
     const colour = document.querySelector('#studio-swatches .swatch.active')?.dataset.color;
     if (!sky && colour) a.style = `background:${colour}`;
+
+    // When the camera looks somewhere other than the car's centre, model-viewer's own auto-rotate would swing the car
+    // round the focus point, so the page gets a few lines that turn the car on the spot (or orbit the camera) instead.
+    const apart = Math.hypot(V[0], V[2]) > 0.002;
+    const nativeSpin = rig.spin && !rig.lock && !apart, carScript = rig.spin && !rig.lock && apart, camScript = rig.spin && rig.lock;
     const all = {
       id: 'mini-viewer', src: 'assets/models/minisite.glb',
       alt: "Interactive 3D model of Kieran Green's Mini Clubman, fully surface modeled in Rhino 3D — drag to rotate",
-      'camera-controls': '', 'auto-rotate': '', 'auto-rotate-delay': '0', 'rotation-per-second': '3deg',
+      'camera-controls': '', 'disable-pan': '',
+      ...(nativeSpin ? { 'auto-rotate': '', 'auto-rotate-delay': '0', 'rotation-per-second': `${n(rig.speed, 2)}deg` } : {}),
       ...a,
       'interaction-prompt': 'none', ar: '', 'ar-modes': 'webxr scene-viewer quick-look', loading: 'eager', reveal: 'auto', performance: 'high'
     };
     const files = [...new Set([a['environment-image'], a['skybox-image']].filter(u => u && u.startsWith('assets/')))];
-    let text = (files.length ? `  <\!-- needs: ${files.join(', ')} -->\n` : '') + '  <model-viewer\n' +
+    const S = '<' + 'script>', E = '</' + 'script>', speed = n(rad(rig.speed), 6);
+    let text = (files.length ? `  <!-- needs: ${files.join(', ')} -->\n` : '') + '  <model-viewer\n' +
       Object.entries(all).map(([k, v]) => v === '' ? `    ${k}` : `    ${k}="${v}"`).join('\n') + '\n  ></model-viewer>';
+    if (carScript) text += '\n  ' + S + '\n' + [
+      '    // Turns the car on the spot while the camera keeps looking at a different point',
+      '    (() => {',
+      "      const el = document.getElementById('mini-viewer');",
+      `      const P = [${P.map(v => n(v, 4))}], V = [${V.map(v => n(v, 4))}];   // aim point, and car-to-focus offset (metres)`,
+      `      const SPEED = ${speed};   // radians per second`,
+      '      const HOLD = 0;           // milliseconds to wait after a visitor lets go',
+      '      let a = 0, hold = 0, last = performance.now();',
+      "      el.addEventListener('camera-change', e => { if (e.detail.source === 'user-interaction') hold = performance.now() + HOLD; });",
+      '      (function tick(now) {',
+      '        const dt = Math.min(now - last, 100); last = now;',
+      '        if (el.loaded && now >= hold) {',
+      '          a += SPEED * dt / 1000;',
+      '          const c = Math.cos(a), s = Math.sin(a);',
+      '          el.resetTurntableRotation(a);',
+      '          el.cameraTarget = `${P[0] - (V[0] * c - V[2] * s)}m ${P[1] - V[1]}m ${P[2] - (V[0] * s + V[2] * c)}m`;',
+      '          el.jumpCameraToGoal();',
+      '        }',
+      '        requestAnimationFrame(tick);',
+      '      })(last);',
+      '    })();'].join('\n') + '\n  ' + E;
+    if (camScript) text += '\n  ' + S + '\n' + [
+      '    // Car stays put. The camera orbits around it.',
+      '    (() => {',
+      "      const el = document.getElementById('mini-viewer');",
+      `      const SPEED = ${speed};   // radians per second`,
+      '      const HOLD = 0;           // milliseconds to wait after a visitor lets go',
+      '      let th = null, hold = 0, last = performance.now();',
+      "      el.addEventListener('camera-change', e => { if (e.detail.source === 'user-interaction') { hold = performance.now() + HOLD; th = null; } });",
+      '      (function tick(now) {',
+      '        const dt = Math.min(now - last, 100); last = now;',
+      '        if (el.loaded && now >= hold) {',
+      '          const o = el.getCameraOrbit();',
+      '          th = (th ?? o.theta) + SPEED * dt / 1000;',
+      '          el.cameraOrbit = `${th}rad ${o.phi}rad ${o.radius}m`;',
+      '        }',
+      '        requestAnimationFrame(tick);',
+      '      })(last);',
+      '    })();'].join('\n') + '\n  ' + E;
     // with a ground plane, re-apply the orbit after loading so the sky is not cut off
     if (a['skybox-height']) text += `
-  <\script>
+  ${S}
     document.getElementById('mini-viewer').addEventListener('environment-change', e => {
       const v = e.target;
       setTimeout(() => v.setAttribute('max-camera-orbit', v.getAttribute('max-camera-orbit').trim() + (v.farToggle = v.farToggle ? '' : ' ')), 50);
     });
-  <\/script>`;
-    if ($('cam-out').value !== text) $('cam-out').value = text;
+  ${E}`;
+    return text;
+  }
+  window.rigCode = codeText;
+
+  /* ── panel ── */
+  mv.addEventListener('environment-change', () => setTimeout(refit, 50));
+  const sync = () => {
+    if (!panel.classList.contains('open') || !mv.loaded || !rig.ready) return;
+    const o = mv.getCameraOrbit(), d = mv.getDimensions(), f = mv.getFieldOfView(), size = Math.hypot(d.x, d.y, d.z), C0 = rig.C0;
+    const put = (id, v, a, b) => { const el = $(id); if (a !== undefined) { el.min = a; el.max = b; el.step = (b - a) / 500; } if (document.activeElement !== el) el.value = v; };
+    put('c-th', wrap(deg(o.theta))); put('c-ph', deg(o.phi)); put('c-r', o.radius, size * .6, size * 15); put('c-f', f);
+    put('c-x', rig.T[0], C0[0] - size * 2, C0[0] + size * 2); put('c-y', rig.T[1], C0[1] - d.y * 2, C0[1] + d.y * 2); put('c-z', rig.T[2], C0[2] - size * 2, C0[2] + size * 2);
+    put('k-x', rig.car.x, -size * 2, size * 2); put('k-z', rig.car.z, -size * 2, size * 2);
+    put('c-turn', wrap(deg(rig.yaw))); put('c-spd', rig.speed);
+    const text = codeText(); if ($('cam-out').value !== text) $('cam-out').value = text;
   };
+  const syncSoon = () => setTimeout(sync, 0);
   setInterval(sync, 200);
-  const unlock = () => { if ($('hdri-lock').classList.contains('active')) $('hdri-lock').click(); };
-  const move = () => {
-    unlock();
-    mv.cameraOrbit = `${$('c-th').value}deg ${$('c-ph').value}deg ${$('c-r').value}m`;
-    mv.jumpCameraToGoal();
-  };
-  ['c-th', 'c-ph', 'c-r'].forEach(id => $(id).oninput = move);
+
+  const orbit = () => { unlock(); mv.cameraOrbit = `${$('c-th').value}deg ${$('c-ph').value}deg ${$('c-r').value}m`; mv.jumpCameraToGoal(); };
+  ['c-th', 'c-ph', 'c-r'].forEach(id => $(id).oninput = orbit);
   $('c-f').oninput = e => { mv.fieldOfView = e.target.value + 'deg'; mv.jumpCameraToGoal(); };
-  $('c-y').oninput = e => { unlock(); const t = mv.getCameraTarget(); mv.cameraTarget = `${t.x}m ${e.target.value}m ${t.z}m`; mv.jumpCameraToGoal(); };
-  $('c-turn').oninput = e => { if (mv.autoRotate) $('rotate-btn').click(); mv.resetTurntableRotation(e.target.value * Math.PI / 180); };
+  ['c-x', 'c-y', 'c-z'].forEach(id => $(id).oninput = () => { unlock(); rig.setFocus(+$('c-x').value, +$('c-y').value, +$('c-z').value); });
+  ['k-x', 'k-z'].forEach(id => $(id).oninput = () => rig.setCar(+$('k-x').value, +$('k-z').value));
+  $('c-turn').oninput = e => { if (rig.spin) $('rotate-btn').click(); rig.setYaw(rad(+e.target.value)); };
+  $('c-spd').oninput = e => { rig.speed = +e.target.value; };
+  $('cam-lock').onclick = () => rig.setLock(!rig.lock);
+  $('cam-face').onclick = () => rig.focusOnCar();
+  $('cam-car').onclick = () => rig.carToFocus();
   $('cam-save').onclick = () => {
     sync();
     const link = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([$('cam-out').value], { type: 'text/plain' })), download: 'viewer-preset.txt' });
@@ -2032,8 +2252,7 @@ window.loadFile=file=>{
   panel.classList.remove('hidden');emptyState.classList.add('hidden');switchTo(modelList.length-1);
 };
 function applyPreset(en){
-  const p=en.preset;if(!p)return;if(p.pal&&!en.pal)en.pal=p.pal;const c=p.camera;
-  if(c){if(c.orbit)mv.cameraOrbit=c.orbit;if(c.target)mv.cameraTarget=c.target;if(c.fov)mv.fieldOfView=c.fov;mv.jumpCameraToGoal()}
+  const p=en.preset;if(!p)return;if(p.pal&&!en.pal)en.pal=p.pal;
   if(p.exposure)mv.setAttribute('exposure',p.exposure);if(p.shadowIntensity)mv.setAttribute('shadow-intensity',p.shadowIntensity);
   if(p.studio){setStudioColor(p.studio);$e('studio-color-custom').value=p.studio}
   if(!en.presetDone&&p.layers){en.presetDone=1;for(const g of en.groups){const l=p.layers[g.name];if(l&&P[l.k])g.mat={k:l.k,p:{...P[l.k].d,...l.p},v:{}}}}
@@ -2044,9 +2263,9 @@ async function saveBundle(en){
   const n=en.name.replace(/[\\/:*?"<>|]/g,'_'),z={},l=$e('hdri-list');
   z[n+'.glb']=[new Uint8Array(en.raw),{level:0}];
   if($e('light-custom').classList.contains('active')&&l.value&&!/^https?:/.test(l.value))z[l.selectedOptions[0].text]=[new Uint8Array(await(await fetch(l.value.split('#')[0])).arrayBuffer()),{level:0}];
-  const o=mv.getCameraOrbit(),t=mv.getCameraTarget(),layers={},on=id=>$e(id).classList.contains('active');
+  const rs=rig.snapshot(),layers={},on=id=>$e(id).classList.contains('active');
   en.groups.forEach(g=>{if(g.mat){const{img,...p}=g.mat.p;layers[g.name]={k:g.mat.k,p}}});
-  z['preset.json']=new TextEncoder().encode(JSON.stringify({pal:en.pal,version:1,camera:{orbit:`${o.theta}rad ${o.phi}rad ${o.radius}m`,target:`${t.x}m ${t.y}m ${t.z}m`,fov:mv.getFieldOfView()+'deg'},exposure:mv.getAttribute('exposure'),shadowIntensity:mv.getAttribute('shadow-intensity'),studio:document.querySelector('#studio-swatches .swatch.active')?.dataset.color||$e('studio-color-custom').value,hdri:{backdrop:on('hdri-bg'),ground:on('hdri-ground')},layers},null,1));
+  z['preset.json']=new TextEncoder().encode(JSON.stringify({pal:en.pal,version:2,rig:rs,camera:rs&&{orbit:rs.cam.orbit,target:`${rs.cam.target.x}m ${rs.cam.target.y}m ${rs.cam.target.z}m`,fov:rs.cam.fov},exposure:mv.getAttribute('exposure'),shadowIntensity:mv.getAttribute('shadow-intensity'),studio:document.querySelector('#studio-swatches .swatch.active')?.dataset.color||$e('studio-color-custom').value,hdri:{backdrop:on('hdri-bg'),ground:on('hdri-ground')},layers},null,1));
   dl(new Blob([fflate.zipSync(z)],{type:'application/zip'}),n+'-bundle.zip');
 }
 
@@ -2128,94 +2347,58 @@ document.querySelector('#studio-swatches [data-color="#2a2a2a"]').click();isDark
 </style>
 <svg id="gb"><g data-h="r"></g><g data-h="x"></g><g data-h="y"></g><g data-h="z"></g><g data-h="c"></g></svg>
 <script>
-(()=>{
-const $=id=>document.getElementById(id),mv=$('mv'),gb=$('gb');
-let off={x:0,y:0,z:0},sky={x:0,z:0},yaw=0,lift=false,base=null;
-const scene=()=>{const s=Object.getOwnPropertySymbols(mv).find(s=>/^\$?scene$/.test(s.description||''));return s&&mv[s]};
-const grounded=()=>$('hdri-ground').classList.contains('active')&&$('hdri-bg').classList.contains('active');
-function hook(){
-  const s=scene();if(!s||s.hooked)return s;s.hooked=true;
-  const orig=s.updateTarget.bind(s);
-  s.updateTarget=d=>{const r=orig(d),g=s.groundedSkybox,t=s.target.position;g.position.x=-t.x+sky.x;g.position.z=-t.z+sky.z;return r};
-  return s;
-}
-const centre=()=>{const c=mv.getBoundingBoxCenter();return{x:c.x+off.x,y:c.y+off.y,z:c.z+off.z}};
-function apply(){
-  const s=hook(),m=s?.model||s?._model;if(!m)return;
-  base??={p:m.position.clone(),r:m.rotation.y};
-  const c=mv.getBoundingBoxCenter(),min=c.y-mv.getDimensions().y/2;
-  if(lift)off.y=grounded()?-min:0;
-  const cos=Math.cos(yaw),sin=Math.sin(yaw);
-  m.position.set(base.p.x+off.x+c.x-(c.x*cos+c.z*sin),base.p.y+off.y,base.p.z+off.z+c.z-(c.z*cos-c.x*sin));
-  m.rotation.y=base.r+yaw;
-  if(s.shadow){s.shadow.position.set(c.x+off.x,min+off.y,c.z+off.z);s.shadow.rotation.y=yaw}
-  s.updateTarget(0);s.queueRender();
-}
-function reset(){off={x:0,y:0,z:0};sky={x:0,z:0};yaw=0;apply()}
-mv.addEventListener('load',()=>{base=null;reset()});
-$('reset-btn').addEventListener('click',reset);
-// camera moves to the car; car and ground stay where they are
-$('cam-face').onclick=()=>{
-  if(!hook())return;
-  const from=mv.getCameraTarget(),c=centre();
-  sky.x+=from.x-c.x;sky.z+=from.z-c.z;
-  mv.cameraTarget=`${c.x}m ${c.y}m ${c.z}m`;mv.jumpCameraToGoal();apply();
-};
-// car moves to the camera; camera and ground stay where they are
-$('cam-car').onclick=()=>{const t=mv.getCameraTarget(),c=mv.getBoundingBoxCenter();off.x=t.x-c.x;off.z=t.z-c.z;apply()};
-
-const chip=document.createElement('button');chip.className='icon-btn chip';chip.textContent='Car on ground';
-$('hdri-ground').after(chip);
-chip.onclick=()=>{lift=!lift;if(!lift)off.y=0;apply()};
-const state=()=>{chip.disabled=!grounded();chip.classList.toggle('active',lift&&grounded());apply()};
-['hdri-ground','hdri-bg','light-studio','light-white','light-dramatic','light-custom'].forEach(id=>$(id).addEventListener('click',()=>setTimeout(state)));
-chip.addEventListener('click',state);chip.disabled=true;
-
-const btn=document.createElement('button');btn.className='icon-btn';btn.title='Gumball';btn.setAttribute('aria-label','Gumball');
-btn.innerHTML='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 14V3m0 11 8 5m-8-5-8 5M9 6l3-3 3 3"/></svg>';
+// Gumball: drag the car along X / Z, across the ground, or turn it on the spot. Everything goes through the rig.
+(() => {
+const $ = id => document.getElementById(id), mv = $('mv'), gb = $('gb');
+const btn = document.createElement('button'); btn.className = 'icon-btn'; btn.title = 'Gumball'; btn.setAttribute('aria-label', 'Gumball');
+btn.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 14V3m0 11 8 5m-8-5-8 5M9 6l3-3 3 3"/></svg>';
 $('cam-btn').after(btn);
-let on=false,pts=null,drag=null,last='';
-function proj(v){
-  const s=scene(),r=mv.getBoundingClientRect(),p=s.camera.position.clone().set(v.x,v.y,v.z).applyMatrix4(s.target.matrixWorld).project(s.camera);
-  return{x:r.left+(p.x+1)/2*r.width,y:r.top+(1-p.y)/2*r.height};
+let on = false, pts = null, drag = null, last = '';
+const line = d => `<path class="hit" d="${d}"/><path d="${d}"/>`;
+// v is a point in the scene frame, where the camera looks at the origin
+function proj(s, v) {
+  const r = mv.getBoundingClientRect(), p = s.camera.position.clone().set(v[0], v[1], v[2]).project(s.camera);
+  return { x: r.left + (p.x + 1) / 2 * r.width, y: r.top + (1 - p.y) / 2 * r.height };
 }
-const line=d=>`<path class="hit" d="${d}"/><path d="${d}"/>`;
-function draw(){
-  if(!on)return;requestAnimationFrame(draw);
-  if(!mv.loaded||!scene())return;
-  const c=centre(),L=mv.getCameraOrbit().radius*Math.tan(mv.getFieldOfView()*Math.PI/360)*.4,o=proj(c);
-  const sig=JSON.stringify([o,...['x','y','z'].map(k=>proj({...c,[k]:c[k]+L}))]);if(sig===last)return;last=sig;
-  pts={o,L};
-  for(const k of['x','y','z']){
-    const e=proj({...c,[k]:c[k]+L});pts[k]={x:e.x-o.x,y:e.y-o.y};
-    gb.querySelector(`[data-h=${k}]`).innerHTML=line(`M${o.x} ${o.y}L${e.x} ${e.y}`)+`<circle cx="${e.x}" cy="${e.y}" r="4"/><text x="${e.x+7}" y="${e.y-5}">${k.toUpperCase()}</text>`;
+function draw() {
+  if (!on) return; requestAnimationFrame(draw);
+  const s = getThreeScene();
+  if (!mv.loaded || !s || !rig.ready) return;
+  // where the car's centre really is on screen right now, wherever the rig has put it
+  const c3 = s.camera.position.clone().set(rig.C0[0], rig.C0[1], rig.C0[2]).applyMatrix4(s.target.matrixWorld);
+  const c = [c3.x, c3.y, c3.z], L = mv.getCameraOrbit().radius * Math.tan(mv.getFieldOfView() * Math.PI / 360) * .4, o = proj(s, c);
+  const tip = { x: proj(s, [c[0] + L, c[1], c[2]]), z: proj(s, [c[0], c[1], c[2] + L]) };
+  const sig = JSON.stringify([o, tip]); if (sig === last) return; last = sig;
+  pts = { o, L };
+  for (const k of ['x', 'z']) {
+    const e = tip[k]; pts[k] = { x: e.x - o.x, y: e.y - o.y };
+    gb.querySelector(`[data-h=${k}]`).innerHTML = line(`M${o.x} ${o.y}L${e.x} ${e.y}`) + `<circle cx="${e.x}" cy="${e.y}" r="4"/><text x="${e.x + 7}" y="${e.y - 5}">${k.toUpperCase()}</text>`;
   }
-  const ring=Array.from({length:49},(_,i)=>{const a=i*Math.PI/24,q=proj({x:c.x+Math.cos(a)*L*.7,y:c.y,z:c.z+Math.sin(a)*L*.7});return`${i?'L':'M'}${q.x} ${q.y}`}).join('');
-  gb.querySelector('[data-h=r]').innerHTML=line(ring);
-  gb.querySelector('[data-h=c]').innerHTML=`<circle cx="${o.x}" cy="${o.y}" r="6"/>`;
+  const ring = Array.from({ length: 49 }, (_, i) => { const a = i * Math.PI / 24, q = proj(s, [c[0] + Math.cos(a) * L * .7, c[1], c[2] + Math.sin(a) * L * .7]); return `${i ? 'L' : 'M'}${q.x} ${q.y}`; }).join('');
+  gb.querySelector('[data-h=r]').innerHTML = line(ring);
+  gb.querySelector('[data-h=c]').innerHTML = `<circle cx="${o.x}" cy="${o.y}" r="6"/>`;
 }
-btn.onclick=()=>{on=!on;last='';btn.classList.toggle('active',on);gb.classList.toggle('on',on);if(on){if(mv.autoRotate)$('rotate-btn').click();hook();draw()}};
-const angle=e=>Math.atan2(e.clientY-pts.o.y,e.clientX-pts.o.x);
-gb.addEventListener('pointerdown',e=>{
-  const k=e.target.closest('[data-h]')?.dataset.h;if(!k||!pts)return;
-  e.preventDefault();gb.setPointerCapture(e.pointerId);
-  drag={k,x:e.clientX,y:e.clientY,off:{...off},yaw,a:angle(e),p:pts};
+btn.onclick = () => { on = !on; last = ''; btn.classList.toggle('active', on); gb.classList.toggle('on', on); if (on) { if (rig.spin) $('rotate-btn').click(); draw(); } };
+const angle = e => Math.atan2(e.clientY - pts.o.y, e.clientX - pts.o.x);
+gb.addEventListener('pointerdown', e => {
+  const k = e.target.closest('[data-h]')?.dataset.h; if (!k || !pts) return;
+  e.preventDefault(); gb.setPointerCapture(e.pointerId);
+  drag = { k, x: e.clientX, y: e.clientY, car: { ...rig.car }, yaw: rig.yaw, a: angle(e), p: pts };
 });
-gb.addEventListener('pointermove',e=>{
-  if(!drag)return;
-  const{k,p}=drag,dx=e.clientX-drag.x,dy=e.clientY-drag.y;
-  if(k==='r')yaw=drag.yaw+(angle(e)-drag.a)*(mv.getCameraOrbit().phi<Math.PI/2?-1:1);
-  else if(k==='c'){
-    const det=p.x.x*p.z.y-p.x.y*p.z.x;if(Math.abs(det)<1)return;
-    off.x=drag.off.x+(dx*p.z.y-dy*p.z.x)/det*p.L;off.z=drag.off.z+(p.x.x*dy-p.x.y*dx)/det*p.L;
-  }else{
-    const v=p[k],len=v.x*v.x+v.y*v.y;if(len<16)return;
-    if(k==='y'){lift=false;chip.classList.remove('active')}
-    off[k]=drag.off[k]+(dx*v.x+dy*v.y)/len*p.L;
+gb.addEventListener('pointermove', e => {
+  if (!drag) return;
+  const { k, p } = drag, dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+  if (k === 'r') rig.setYaw(drag.yaw + (angle(e) - drag.a) * (mv.getCameraOrbit().phi < Math.PI / 2 ? -1 : 1));
+  else if (k === 'c') {
+    const det = p.x.x * p.z.y - p.x.y * p.z.x; if (Math.abs(det) < 1) return;
+    rig.setCar(drag.car.x + (dx * p.z.y - dy * p.z.x) / det * p.L, drag.car.z + (p.x.x * dy - p.x.y * dx) / det * p.L);
+  } else {
+    const v = p[k], len = v.x * v.x + v.y * v.y; if (len < 16) return;
+    const t = (dx * v.x + dy * v.y) / len * p.L;
+    rig.setCar(k === 'x' ? drag.car.x + t : rig.car.x, k === 'z' ? drag.car.z + t : rig.car.z);
   }
-  apply();
 });
-['pointerup','pointercancel'].forEach(t=>gb.addEventListener(t,()=>{drag=null}));
+['pointerup', 'pointercancel'].forEach(t => gb.addEventListener(t, () => { drag = null; }));
 })();
 </script>
 <script>
