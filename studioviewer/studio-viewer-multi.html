@@ -404,7 +404,8 @@ model-viewer::part(default-progress-bar) {
 .swatch-custom {
   width: 20px; height: 20px;
   border-radius: 50%;
-  border: 1.5px dashed rgba(0,0,0,0.2);
+  border: 1.5px dashed var(--ui-micro);
+  color: var(--ui-muted);
   cursor: pointer;
   display: flex; align-items: center; justify-content: center;
   overflow: hidden;
@@ -412,14 +413,14 @@ model-viewer::part(default-progress-bar) {
   transition: border-color var(--dur-fast);
   position: relative;
 }
-.swatch-custom:hover { border-color: rgba(0,0,0,0.4); }
+.swatch-custom:hover { border-color: var(--ui-muted); color: var(--ui-text); }
 .swatch-custom input[type="color"] {
   opacity: 0;
   position: absolute;
   width: 100%;
   cursor: pointer;
 }
-.swatch-custom svg { pointer-events: none; opacity: 0.5; }
+.swatch-custom svg { pointer-events: none; opacity: 0.7; }
 
 .panel-divider {
   width: 1px; height: 22px;
@@ -444,7 +445,7 @@ model-viewer::part(default-progress-bar) {
 /* ═══════════════════════════════════════════════════
    § PAINT TRAY
 ═══════════════════════════════════════════════════ */
-#paint-tray, #hdri-panel, #cam-panel {
+#paint-tray, #hdri-panel, #cam-panel, #rot-panel {
   position: fixed;
   bottom: 108px;
   left: 50%;
@@ -463,7 +464,7 @@ model-viewer::part(default-progress-bar) {
   transition: opacity var(--dur-mid), transform var(--dur-mid) var(--ease);
   transform: translateX(-50%) translateY(8px);
 }
-#paint-tray.open, #hdri-panel.open, #cam-panel.open {
+#paint-tray.open, #hdri-panel.open, #cam-panel.open, #rot-panel.open {
   opacity: 1;
   pointer-events: all;
   transform: translateX(-50%) translateY(0);
@@ -599,9 +600,9 @@ model-viewer::part(default-progress-bar) {
 @keyframes pulse { 50% { opacity: 0.35; } }
 .swatch-custom { position: relative; }
 .swatch-custom input[type="color"] { inset: 0; height: 100%; }
-#paint-tray, #hdri-panel, #cam-panel { left: 0; right: 0; margin-inline: auto; transform: translateY(8px); width: max-content;
+#paint-tray, #hdri-panel, #cam-panel, #rot-panel { left: 0; right: 0; margin-inline: auto; transform: translateY(8px); width: max-content;
   bottom: calc(var(--panel-h) + var(--s-3) + var(--s-1) + env(safe-area-inset-bottom, 0px)); }
-#paint-tray.open, #hdri-panel.open, #cam-panel.open { transform: none; }
+#paint-tray.open, #hdri-panel.open, #cam-panel.open, #rot-panel.open { transform: none; }
 #drag-hint { bottom: calc(var(--panel-h) + var(--s-3) + var(--s-2) + env(safe-area-inset-bottom, 0px)); }
 .paint-swatch { position: relative; }
 
@@ -609,17 +610,13 @@ model-viewer::part(default-progress-bar) {
   .panel-main { display: grid; grid-template-columns: auto auto; justify-content: space-between;
     gap: 8px 10px; padding: 8px 10px; }
   .grp + .grp { border-left: 0; padding-left: 0; }
-  .grp:nth-child(2), .grp:nth-child(4) { border-left: 1px solid var(--ui-border); padding-left: 10px; justify-content: flex-end; }
-  .grp:nth-child(3), .grp:nth-child(4) { border-top: 1px solid var(--ui-border); padding-top: 8px; }
-  .grp:nth-child(3) { margin-top: 0; }
   #panel { bottom: calc(var(--s-2) + env(safe-area-inset-bottom, 0px)); }
-  #paint-tray, #hdri-panel, #cam-panel { bottom: calc(var(--panel-h) + var(--s-2) + var(--s-1) + env(safe-area-inset-bottom, 0px)); }
+  #paint-tray, #hdri-panel, #cam-panel, #rot-panel { bottom: calc(var(--panel-h) + var(--s-2) + var(--s-1) + env(safe-area-inset-bottom, 0px)); }
   #drag-hint { display: none; }
 }
 @media (max-width: 400px) {
   .icon-btn { width: 28px; height: 28px; }
   .grp { gap: 4px; }
-  .grp:nth-child(3) .panel-label { display: none; }
   .swatch-row { gap: 4px; }
 }
 
@@ -685,23 +682,35 @@ model-viewer::part(default-progress-bar) {
 @media (max-width: 760px) {
   #qr-tray { bottom: calc(var(--panel-h) + var(--s-2) + var(--s-1) + env(safe-area-inset-bottom, 0px)); }
 }
-@media (max-width: 400px) {
-  .grp:nth-child(4) { gap: 2px; }
-}
-@media (max-width: 380px) {
-  .panel-main { gap: 8px 6px; padding: 8px; }
-  .grp:nth-child(2), .grp:nth-child(4) { padding-left: 6px; }
-}
 
 /* ═══════════════════════════════════════════════════
    § CURVES TOGGLE
 ═══════════════════════════════════════════════════ */
 .icon-btn.empty { opacity: 0.35; cursor: default; }
 
-/* Very narrow phones: Model and tool groups each get a full-width row so nothing overflows */
+/* ═══════════════════════════════════════════════════
+   § PANEL GROUPS
+   Studio · Light · Model · Camera (camera, reset, auto-rotate) · Options (interface and sharing).
+   Named groups, so the phone layouts do not depend on the order of the children.
+═══════════════════════════════════════════════════ */
+@media (max-width: 760px) {
+  /* row 1: Studio | Light    row 2: Model | Camera    row 3: Options */
+  .panel-main .grp-light, .panel-main .grp-view { border-left: 1px solid var(--ui-border); padding-left: 10px; justify-content: flex-end; }
+  .panel-main .grp-model, .panel-main .grp-view, .panel-main .grp-opts { border-top: 1px solid var(--ui-border); padding-top: 8px; }
+  .panel-main .grp-opts { grid-column: 1 / -1; justify-content: space-between; }
+}
+@media (max-width: 400px) {
+  .grp-view, .grp-opts { gap: 2px; }
+}
+/* Very narrow phones: Model gets a full row, then Camera and Options share the last one */
 @media (max-width: 390px) {
-  .grp:nth-child(3), .grp:nth-child(4) { grid-column: 1 / -1; justify-content: space-between; }
-  .grp:nth-child(4) { border-left: 0; padding-left: 0; gap: 4px; }
+  .panel-main .grp-model { grid-column: 1 / -1; justify-content: space-between; }
+  .panel-main .grp-view { border-left: 0; padding-left: 0; justify-content: flex-start; }
+  .panel-main .grp-opts { grid-column: auto; justify-content: flex-end; border-left: 1px solid var(--ui-border); padding-left: 10px; gap: 4px; }
+}
+@media (max-width: 380px) {
+  .panel-main { gap: 8px 6px; padding: 8px; }
+  .panel-main .grp-light, .panel-main .grp-opts { padding-left: 6px; }
 }
 </style>
 </head>
@@ -757,7 +766,7 @@ model-viewer::part(default-progress-bar) {
 <div id="panel" class="hidden">
   <div id="switcher-section"></div>
   <div class="panel-main">
-    <div class="grp">
+    <div class="grp grp-studio">
       <span class="panel-label">Studio</span>
       <div class="swatch-row" id="studio-swatches">
         <div class="swatch active" data-color="#f5f5f3" style="background:#f5f5f3;" title="Neutral"></div>
@@ -766,7 +775,7 @@ model-viewer::part(default-progress-bar) {
         <div class="swatch-custom" title="Custom"><input type="color" id="studio-color-custom" value="#f5f5f3"><svg width="10" height="10" viewBox="0 0 10 10" fill="none"><circle cx="5" cy="5" r="3.5" stroke="currentColor" stroke-width="1"/></svg></div>
       </div>
     </div>
-    <div class="grp">
+    <div class="grp grp-light">
       <span class="panel-label">Light</span>
       <div class="btn-row">
         <button class="icon-btn active" id="light-studio" title="Studio 1 · Neutral"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3" fill="currentColor"/></svg></button>
@@ -775,7 +784,7 @@ model-viewer::part(default-progress-bar) {
         <button class="icon-btn" id="light-custom" title="Add HDRI"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></button>
       </div>
     </div>
-    <div class="grp">
+    <div class="grp grp-model">
       
       <div class="swatch-row" id="model-swatches" style="display:none">
         <div class="swatch active" data-color="original" style="background:linear-gradient(135deg,#e0e0e0 0%,#a0a0a0 100%);" title="Original"></div>
@@ -787,12 +796,14 @@ model-viewer::part(default-progress-bar) {
       <button class="icon-btn" id="paint-btn" title="Paint materials"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r=".6"/><circle cx="17.5" cy="10.5" r=".6"/><circle cx="8.5" cy="7.5" r=".6"/><circle cx="6.5" cy="12.5" r=".6"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.93 0 1.65-.75 1.65-1.69 0-.44-.18-.84-.44-1.12-.29-.29-.44-.65-.44-1.13a1.64 1.64 0 0 1 1.67-1.67h2c3.05 0 5.55-2.5 5.55-5.55C21.97 6.01 17.46 2 12 2z"/></svg></button>
       <button class="icon-btn empty" id="curves-btn" title="No curves or lines in this model"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="19" cy="5" r="2"/><circle cx="5" cy="19" r="2"/><path d="M5 17A12 12 0 0 1 17 5"/></svg></button>
     </div>
-    <div class="grp">
+    <div class="grp grp-view">
+      <button class="icon-btn" id="cam-btn" title="Camera and presets"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.5"/></svg></button>
+      <button class="icon-btn" id="reset-btn" title="Reset camera and car"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg></button>
+      <button class="icon-btn" id="rotate-btn" title="Auto-rotate options" aria-haspopup="dialog" aria-expanded="false" aria-controls="rot-panel"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 7H4M8 3.5 4 7l4 3.5"/><path d="M4 17h16M16 13.5l4 3.5-4 3.5"/></svg></button>
+    </div>
+    <div class="grp grp-opts">
       <button class="icon-btn" id="ui-btn" title="Hide the interface for a screenshot (H to toggle, Esc or double-click to bring it back)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
       <button class="icon-btn" id="darkmode-btn" title="Toggle dark UI"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg></button>
-      <button class="icon-btn" id="rotate-btn" title="Auto rotate"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg></button>
-      <button class="icon-btn" id="cam-btn" title="Camera and presets"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.5"/></svg></button>
-      <button class="icon-btn" id="reset-btn" title="Reset camera and car"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8V5a2 2 0 0 1 2-2h3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3"/><circle cx="12" cy="12" r="2.5"/></svg></button>
       <button class="icon-btn" id="qr-btn" title="QR code for this model"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect width="5" height="5" x="3" y="3" rx="1"/><rect width="5" height="5" x="16" y="3" rx="1"/><rect width="5" height="5" x="3" y="16" rx="1"/><path d="M21 16h-3a2 2 0 0 0-2 2v3M21 21v.01M12 7v3a2 2 0 0 1-2 2H7M3 12h.01M12 3h.01M12 16v.01M16 12h1M21 12v.01M12 21v-1"/></svg></button>
       <button class="icon-btn" id="open-btn" title="Upload model"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></svg></button>
     </div>
@@ -1207,13 +1218,8 @@ Object.entries(LIGHT_IDS).forEach(([env, id]) => {
   });
 });
 
-//  ROTATE TOGGLE (model-viewer handles pause-on-drag + auto-resume via auto-rotate-delay)
-const rotateBtn = document.getElementById('rotate-btn');
-rotateBtn.addEventListener('click', () => {
-  // the rig drives the rotation (car turns on the spot, or the camera orbits a locked car)
-  if (window.rig) rig.setSpin(!rig.spin);
-  else { autoRotating = !autoRotating; mv.autoRotate = autoRotating; rotateBtn.classList.toggle('active', autoRotating); }
-});
+//  AUTO-ROTATE: the button opens the Auto-rotate pop-up (script further down the page).
+//  Circle is driven by the rig (car turns on the spot, or the camera orbits a locked car); Cinematic by studioAutoCamera().
 
 // ── RESET CAMERA ──
 document.getElementById('reset-btn').addEventListener('click', () => {
@@ -1545,22 +1551,52 @@ initPreload();
 #cam-panel .cp-h{margin-top:10px;color:var(--ui-text);font-weight:700}
 #cam-out{width:100%;box-sizing:border-box;height:120px;margin:var(--s-1) 0;font:10px/1.5 ui-monospace,monospace;background:transparent;color:var(--ui-text);border:1px solid var(--ui-border);border-radius:8px;white-space:pre;resize:vertical}
 @media (min-width:761px){
- #paint-tray,#hdri-panel,#cam-panel,#qr-tray{top:var(--s-2);right:var(--s-2);left:auto;bottom:auto;margin:0;max-height:calc(100vh - 32px);overflow:auto;cursor:move;touch-action:none}
- #paint-tray,#hdri-panel,#cam-panel{transform:translateY(8px)}
- #paint-tray.open,#hdri-panel.open,#cam-panel.open{transform:none}
+ #paint-tray,#hdri-panel,#cam-panel,#rot-panel,#qr-tray{top:var(--s-2);right:var(--s-2);left:auto;bottom:auto;margin:0;max-height:calc(100vh - 32px);overflow:auto;cursor:move;touch-action:none}
+ #paint-tray,#hdri-panel,#cam-panel,#rot-panel{transform:translateY(8px)}
+ #paint-tray.open,#hdri-panel.open,#cam-panel.open,#rot-panel.open{transform:none}
  #cam-panel{right:312px}
- #paint-tray::before,#hdri-panel::before,#cam-panel::before,#qr-tray::before{content:"";display:block;width:36px;height:4px;border-radius:2px;margin:0 auto 10px;background:var(--ui-muted);opacity:.5}
+ #paint-tray::before,#hdri-panel::before,#cam-panel::before,#rot-panel::before,#qr-tray::before{content:"";display:block;width:36px;height:4px;border-radius:2px;margin:0 auto 10px;background:var(--ui-muted);opacity:.5}
 }
 </style>
 <div id="cam-panel"><span class="paint-label">Orbit</span><input type="range" id="c-th" min="-180" max="180" step="1"><span class="paint-label">Tilt</span><input type="range" id="c-ph" min="30" max="100" step="0.5"><span class="paint-label">Distance</span><input type="range" id="c-r" min="1" max="10" step="0.1"><span class="paint-label">Lens (field of view)</span><input type="range" id="c-f" min="10" max="45" step="0.5">
  <span class="paint-label cp-h" title="Moves the camera itself. It keeps looking at the look-at point, so the car does not slide.">Camera position</span><span class="paint-label">Camera X</span><input type="range" id="p-x" min="-10" max="10" step="0.01"><span class="paint-label">Camera height</span><input type="range" id="p-y" min="-10" max="10" step="0.01"><span class="paint-label">Camera Z</span><input type="range" id="p-z" min="-10" max="10" step="0.01">
  <span class="paint-label cp-h" title="Slides the view along the screen's own axes (sideways, up/down, in/out), like a camera truck. Springs back to 0 on release. Right-drag or Shift-drag on the model does the same.">Pan (relative to the view)</span><span class="paint-label">Pan left / right</span><input type="range" id="pn-x" min="-1" max="1" step="0.001" value="0"><span class="paint-label">Pan down / up</span><input type="range" id="pn-y" min="-1" max="1" step="0.001" value="0"><span class="paint-label">Move in / out</span><input type="range" id="pn-z" min="-1" max="1" step="0.001" value="0">
  <span class="paint-label cp-h" title="The exact point the camera looks at and orbits, in the model's world axes. Pan above moves it along the screen's axes instead.">Look-at point (world axes)</span><span class="paint-label">Look-at X</span><input type="range" id="c-x" min="-10" max="10" step="0.01"><span class="paint-label">Look-at height</span><input type="range" id="c-y" min="0" max="1" step="0.01"><span class="paint-label">Look-at Z</span><input type="range" id="c-z" min="-10" max="10" step="0.01">
- <span class="paint-label cp-h">Car</span><span class="paint-label">Car X</span><input type="range" id="k-x" min="-10" max="10" step="0.01"><span class="paint-label">Car Z</span><input type="range" id="k-z" min="-10" max="10" step="0.01"><span class="paint-label">Car rotation</span><input type="range" id="c-turn" min="-180" max="180" step="1"><span class="paint-label">Spin speed (degrees per second)</span><input type="range" id="c-spd" min="0.5" max="30" step="0.5" value="3">
- <div class="row"><button class="icon-btn chip" id="cam-lock" title="Car stays still. Auto-rotate and the export orbit the camera around it instead of turning the car.">Lock car</button><button class="icon-btn chip" id="cam-save" title="Save the live preset below as a text file">Save .txt</button><button class="icon-btn chip" id="cam-load" title="Load a preset saved with Save .txt">Load .txt</button><input type="file" id="cam-load-input" accept=".txt,text/plain" hidden></div>
+ <span class="paint-label cp-h">Car</span><span class="paint-label">Car X</span><input type="range" id="k-x" min="-10" max="10" step="0.01"><span class="paint-label">Car Z</span><input type="range" id="k-z" min="-10" max="10" step="0.01"><span class="paint-label">Car rotation</span><input type="range" id="c-turn" min="-180" max="180" step="1">
+ <div class="row"><button class="icon-btn chip" id="cam-save" title="Save the live preset below as a text file">Save .txt</button><button class="icon-btn chip" id="cam-load" title="Load a preset saved with Save .txt">Load .txt</button><input type="file" id="cam-load-input" accept=".txt,text/plain" hidden></div>
  <div class="row" style="margin-top:var(--s-1)"><button class="icon-btn chip" id="cam-face" title="Move the camera focus onto the car. The car stays where it is.">Snap camera to car</button><button class="icon-btn chip" id="cam-car" title="Move the car onto the camera focus. The camera stays where it is.">Snap car to camera</button></div>
  <div class="row" style="margin-top:var(--s-1)"><button class="icon-btn chip" id="cam-grid" title="Draws a fixed floor grid. It stays put when the camera pans, and the car slides across it when you move the car, so you can see which one moved.">World grid</button></div>
  <p id="cam-msg" class="mx-hint" role="status"></p><textarea id="cam-out" readonly aria-label="Live preset"></textarea>
+</div>
+<style>
+#rot-panel{width:280px;font-family:var(--f-body);color:var(--ui-text)}
+#rot-panel[hidden]{display:none}
+#rot-panel .row{display:flex;gap:var(--s-1)}
+#rot-panel .chip{width:auto;flex:1;border:1px solid var(--ui-border);font:700 9px var(--f-body);letter-spacing:var(--ls-stencil);text-transform:uppercase}
+#rot-panel .chip.active{border-color:rgba(91,160,164,.3)}
+#rot-panel .rn{margin-bottom:10px}
+#rot-panel .rn input[type=range]{margin:0}
+#rot-panel .mx-hint{margin:8px 0 0}
+#rot-go{width:100%;padding:8px;display:flex;align-items:center;justify-content:center;gap:6px;background:rgba(91,160,164,.10);border:1px solid rgba(91,160,164,.28);font:700 10px var(--f-meta);letter-spacing:var(--ls-stencil);text-transform:uppercase;color:var(--c-accent);cursor:pointer;transition:background var(--dur-fast),border-color var(--dur-fast)}
+#rot-go:hover{background:rgba(91,160,164,.18);border-color:rgba(91,160,164,.45)}
+#rot-go.on{background:rgba(91,160,164,.22);border-color:rgba(91,160,164,.55)}
+@media (max-width:760px){#rot-panel{max-height:calc(100vh - var(--panel-h) - 96px);overflow:auto}}
+</style>
+<div id="rot-panel" role="dialog" aria-label="Auto-rotate" inert>
+ <button class="px" id="rot-x" type="button" aria-label="Close panel">×</button>
+ <div class="paint-group"><span class="paint-label">Style</span>
+  <div class="row"><button class="icon-btn chip active" id="rot-circle" type="button">Circle</button><button class="icon-btn chip" id="rot-cine" type="button">Cinematic</button></div>
+  <p class="mx-hint" id="rot-desc"></p></div>
+ <div class="paint-group"><button id="rot-go" type="button"><svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path id="rot-go-icon" d="M7 4l13 8-13 8z"/></svg><span>Start</span></button></div>
+ <div class="paint-group" data-for="circle"><span class="paint-label">Speed (degrees per second)</span><input type="range" id="c-spd" min="0.5" max="30" step="0.5" value="3">
+  <div class="row"><button class="icon-btn chip" id="cam-lock" type="button" title="Car stays still. Auto-rotate and the export orbit the camera around it instead of turning the car.">Lock car</button></div></div>
+ <div class="paint-group" data-for="cinematic"><span class="paint-label">Shot length (seconds)</span><input type="range" id="rot-shot" min="3" max="20" step="0.5" value="6">
+  <span class="paint-label">Pan range (degrees)</span><input type="range" id="rot-pan" min="0" max="40" step="1" value="12">
+  <span class="paint-label">Between angles</span>
+  <div class="row"><button class="icon-btn chip active" id="rot-cut" type="button">Cut</button><button class="icon-btn chip" id="rot-glide" type="button">Glide</button></div></div>
+ <div class="paint-group"><span class="paint-label">Use on another page</span>
+  <div class="row"><button class="icon-btn chip" id="rot-copy" type="button" title="Copy a script tag you can paste into any page that has a model-viewer">Copy script</button><button class="icon-btn chip" id="rot-save" type="button" title="Save the same script as a .js file">Save .js</button></div>
+  <p class="mx-hint" id="rot-msg" role="status"></p></div>
 </div>
 <script>
 // model-viewer only recalculates its draw distance when max-camera-orbit changes,
@@ -1647,7 +1683,7 @@ function refit() {
     setSpin(b) {
       this.spin = !!b; th = null;
       autoRotating = this.spin;                      // main script's flag
-      $('rotate-btn').classList.toggle('active', this.spin);
+      window.autoRotate?.sync();                     // lights the Auto-rotate button and updates its pop-up
       mv.autoRotate = false;                         // the rig drives the rotation itself
     },
     setLock(b) {
@@ -1830,6 +1866,7 @@ function refit() {
       '        requestAnimationFrame(tick);',
       '      })(last);',
       '    })();'].join('\n') + '\n  ' + E;
+    const cineText = window.autoRotate?.presetScript?.(); if (cineText) text += cineText;   // Auto-rotate > Cinematic
     // with a ground plane, re-apply the orbit after loading so the sky is not cut off
     if (a['skybox-height']) text += `
   ${S}
@@ -1917,7 +1954,7 @@ function refit() {
     const T = rig.T, dx = +$('p-x').value - T[0], dy = +$('p-y').value - T[1], dz = +$('p-z').value - T[2], r = Math.max(1e-3, Math.hypot(dx, dy, dz));
     mv.cameraOrbit = `${Math.atan2(dx, dz)}rad ${Math.acos(Math.max(-1, Math.min(1, dy / r)))}rad ${r}m`; mv.jumpCameraToGoal();
   });
-  $('c-turn').oninput = e => { if (rig.spin) $('rotate-btn').click(); rig.setYaw(rad(+e.target.value)); };
+  $('c-turn').oninput = e => { if (window.autoRotate?.running) autoRotate.stop(); rig.setYaw(rad(+e.target.value)); };
   $('c-spd').oninput = e => { rig.speed = +e.target.value; };
   $('cam-lock').onclick = () => rig.setLock(!rig.lock);
   // Both leave the car centred in the frame (the camera always looks at its focus), but they change different things:
@@ -1956,6 +1993,7 @@ function refit() {
     if (A['shadow-softness']) mv.setAttribute('shadow-softness', A['shadow-softness']);
     if (A['tone-mapping'] && window.setTone) window.setTone(A['tone-mapping']);
     rig.apply(); syncSoon();
+    window.autoRotate?.importFrom?.(text);
   }
   window.rigImportText = importText;   // handy for tests / console
   $('cam-load').onclick = () => $('cam-load-input').click();
@@ -1982,7 +2020,7 @@ function refit() {
   $('qr-btn').addEventListener('click', () => $('hdri-panel').classList.remove('open'));
   // drag any pop-up by its empty areas (desktop)
   const wide = matchMedia('(min-width:761px)');
-  const boxes = ['paint-tray', 'hdri-panel', 'cam-panel', 'qr-tray'].map($);
+  const boxes = ['paint-tray', 'hdri-panel', 'cam-panel', 'rot-panel', 'qr-tray'].map($);
   boxes.forEach(el => {
     let from = null;
     el.addEventListener('pointerdown', e => {
@@ -2005,6 +2043,253 @@ function refit() {
     });
   });
   wide.onchange = () => boxes.forEach(el => ['left', 'top', 'right'].forEach(p => el.style.removeProperty(p)));
+})();
+</script>
+<script>
+/* ═══════════════════════════════════════════════════════════════════════
+   AUTO-ROTATE: the camera moves itself while nobody is touching the viewer.
+
+   studioAutoCamera() is one self-contained function. This page runs it for the preview, and the
+   "Copy script" / "Save .js" buttons print its source, so what you see here is what other pages get.
+   It only changes the camera's turn (theta). Tilt and distance are read once and kept, so the camera
+   stays at the height it had when it started, or when a visitor last let go.
+   ═══════════════════════════════════════════════════════════════════════ */
+function studioAutoCamera(el, options) {
+  const cfg = Object.assign({
+    mode: 'cinematic',          // 'cinematic' (slow pans, then a new angle) or 'circle' (steady orbit)
+    speed: 6,                   // circle: degrees per second
+    shot: 6,                    // cinematic: seconds spent on each angle
+    pan: 12,                    // cinematic: degrees the camera drifts during a shot
+    transition: 'cut',          // cinematic: 'cut' or 'glide' to the next angle
+    hold: 1200,                 // milliseconds to wait after a visitor lets go
+    autoStart: true,            // start as soon as this runs
+    respectReducedMotion: true  // stay still for visitors who ask their device for less motion
+  }, options);
+  const GLIDE = 1600;           // milliseconds a glide between two angles takes
+  const rad = d => d * Math.PI / 180;
+  const ease = t => 0.5 - 0.5 * Math.cos(Math.PI * Math.min(1, Math.max(0, t)));
+  const calm = window.matchMedia ? matchMedia('(prefers-reduced-motion: reduce)') : null;
+  let on = false, raf = 0, last = 0, resumeAt = 0, down = false, seen = true, run = null, sent = '';
+
+  // Reads the camera once per stretch of motion. Tilt and distance stay fixed from here on.
+  const begin = now => {
+    const o = el.getCameraOrbit();
+    run = { theta: o.theta, phi: o.phi, radius: o.radius, shotAt: now, anchor: o.theta, side: Math.random() < 0.5 ? -1 : 1, from: null };
+    sent = '';
+  };
+  const aim = (theta, jump) => {
+    const s = theta + 'rad ' + run.phi + 'rad ' + run.radius + 'm';
+    if (s === sent && !jump) return;
+    sent = s; el.cameraOrbit = s;
+    if (jump) el.jumpCameraToGoal();
+  };
+  const frame = now => {
+    raf = requestAnimationFrame(frame);
+    const dt = Math.min(now - last, 100) / 1000; last = now;
+    if (!el.loaded || !seen || down || now < resumeAt || !dt) return;
+    if (cfg.respectReducedMotion && calm && calm.matches) return;
+    if (!run) begin(now);
+    if (cfg.mode === 'circle') { run.theta += rad(cfg.speed) * dt; return aim(run.theta, false); }
+
+    // cinematic: a slow drift (a little pan), then a new angle
+    const length = Math.max(1, cfg.shot) * 1000, drift = rad(cfg.pan);
+    let cut = false;
+    if (now - run.shotAt >= length) {
+      const end = run.anchor + run.side * drift;                       // where the drift finished
+      run.from = end;
+      run.anchor = end + rad(70 + Math.random() * 80) * (Math.random() < 0.5 ? -1 : 1);   // 70 to 150 degrees round
+      run.side = Math.random() < 0.5 ? -1 : 1;
+      run.shotAt = now;
+      cut = cfg.transition !== 'glide';
+    }
+    let theta = run.anchor + run.side * drift * ease((now - run.shotAt) / length);
+    if (run.from !== null && cfg.transition === 'glide') {
+      const g = Math.min(1, (now - run.shotAt) / GLIDE);
+      theta = run.from + (theta - run.from) * ease(g);
+      if (g >= 1) run.from = null;
+    }
+    aim(theta, cut);
+  };
+
+  // A visitor touching the viewer pauses the motion. It carries on from wherever they left the camera.
+  const touch = () => { resumeAt = performance.now() + cfg.hold; run = null; };
+  el.addEventListener('camera-change', e => { if (e.detail && e.detail.source === 'user-interaction') touch(); });
+  el.addEventListener('pointerdown', () => { down = true; });
+  const up = () => { if (down) { down = false; touch(); } };
+  addEventListener('pointerup', up); addEventListener('pointercancel', up);
+  el.addEventListener('load', touch);                                  // a new model: start again from its own view
+  if ('IntersectionObserver' in window) new IntersectionObserver(list => { seen = list[list.length - 1].isIntersecting; }).observe(el);
+
+  const api = {
+    start(mode) {
+      if (mode) cfg.mode = mode;
+      run = null; resumeAt = 0;
+      if (!on) { on = true; last = performance.now(); raf = requestAnimationFrame(frame); }
+    },
+    stop() { on = false; cancelAnimationFrame(raf); run = null; },
+    update(next) { if (next.mode && next.mode !== cfg.mode) run = null; Object.assign(cfg, next); },
+    interrupt: touch,
+    get running() { return on; },
+    get mode() { return cfg.mode; }
+  };
+  if (cfg.autoStart) api.start();
+  return api;
+}
+</script>
+<script>
+(() => {
+  const $ = id => document.getElementById(id), mv = $('mv'), panel = $('rot-panel'), btn = $('rotate-btn');
+  const n = (x, d = 2) => +(+x).toFixed(d);
+  const wide = matchMedia('(min-width:761px)');
+  const st = { style: 'circle', shot: 6, pan: 12, transition: 'cut' };
+  const HINT = 'Works with any model-viewer. The settings sit in CONFIG at the top of the script.';
+  const DESC = {
+    circle: 'Turns the car on the spot at a steady speed. With Lock car on, the camera orbits the car instead.',
+    cinematic: 'The camera drifts slowly, then cuts to a new angle. Height and distance stay as they are now.'
+  };
+
+  // the same function the exported script contains, driving this viewer
+  const cine = studioAutoCamera(mv, { mode: 'cinematic', autoStart: false, respectReducedMotion: false, shot: st.shot, pan: st.pan, transition: st.transition });
+  const circleOn = () => !!(window.rig && rig.spin);
+  const running = () => circleOn() || cine.running;
+
+  function ui() {
+    if (circleOn() && cine.running) cine.stop();      // a preset or bundle can switch the car spin on
+    if (circleOn()) st.style = 'circle'; else if (cine.running) st.style = 'cinematic';
+    const on = running(), open = panel.classList.contains('open');
+    btn.classList.toggle('active', on);
+    btn.setAttribute('aria-expanded', open);
+    btn.title = on ? 'Auto-rotate is on. Open its options' : 'Auto-rotate options';
+    $('rot-circle').classList.toggle('active', st.style === 'circle');
+    $('rot-cine').classList.toggle('active', st.style === 'cinematic');
+    $('rot-cut').classList.toggle('active', st.transition === 'cut');
+    $('rot-glide').classList.toggle('active', st.transition === 'glide');
+    panel.querySelectorAll('[data-for]').forEach(g => { g.hidden = g.dataset.for !== st.style; });
+    $('rot-desc').textContent = DESC[st.style];
+    const go = $('rot-go');
+    go.classList.toggle('on', on);
+    go.querySelector('span').textContent = on ? 'Stop' : 'Start';
+    $('rot-go-icon').setAttribute('d', on ? 'M6 5h4v14H6zM14 5h4v14h-4z' : 'M7 4l13 8-13 8z');
+    const put = (id, v) => { const el = $(id); if (el && document.activeElement !== el && +el.value !== +v) el.value = v; };
+    if (window.rig) put('c-spd', rig.speed);
+    put('rot-shot', st.shot); put('rot-pan', st.pan);
+  }
+
+  function start(style) {
+    st.style = style;
+    if (style === 'circle') { cine.stop(); rig.setSpin(true); }
+    else {
+      rig.setSpin(false);
+      const frozen = $('hdri-lock');                    // a frozen camera cannot move
+      if (frozen.classList.contains('active')) frozen.click();
+      cine.update({ shot: st.shot, pan: st.pan, transition: st.transition });
+      cine.start('cinematic');
+    }
+    ui();
+  }
+  function stop() { cine.stop(); if (window.rig) rig.setSpin(false); ui(); }
+
+  /* ── open / close, like the other pop-ups ── */
+  function setOpen(v) {
+    panel.classList.toggle('open', v);
+    panel.inert = !v;
+    if (v) {
+      $('paint-tray').classList.remove('open'); $('paint-btn').classList.remove('active');
+      $('hdri-panel').classList.remove('open');
+      window.setQrOpen?.(false);
+      if (!wide.matches && $('cam-panel').classList.contains('open')) $('cam-btn').click();   // phones: one pop-up at a time
+    }
+    ui();
+  }
+  btn.addEventListener('click', e => { e.stopPropagation(); setOpen(!panel.classList.contains('open')); });
+  $('rot-x').onclick = () => setOpen(false);
+  ['paint-btn', 'qr-btn', 'light-custom'].forEach(id => $(id).addEventListener('click', () => setOpen(false)));
+  $('cam-btn').addEventListener('click', () => { if (!wide.matches) setOpen(false); });
+  addEventListener('keydown', e => { if (e.key === 'Escape' && panel.classList.contains('open')) setOpen(false); });
+
+  /* ── controls ── */
+  $('rot-circle').onclick = () => { st.style = 'circle'; running() ? start('circle') : ui(); };
+  $('rot-cine').onclick = () => { st.style = 'cinematic'; running() ? start('cinematic') : ui(); };
+  $('rot-go').onclick = () => running() ? stop() : start(st.style);
+  $('rot-shot').addEventListener('input', e => { st.shot = +e.target.value; cine.update({ shot: st.shot }); });
+  $('rot-pan').addEventListener('input', e => { st.pan = +e.target.value; cine.update({ pan: st.pan }); });
+  $('rot-cut').onclick = () => { st.transition = 'cut'; cine.update({ transition: 'cut' }); ui(); };
+  $('rot-glide').onclick = () => { st.transition = 'glide'; cine.update({ transition: 'glide' }); ui(); };
+
+  // anything else that moves the camera makes the cinematic pause, then carry on from the new view
+  const turns = new Set(['c-th', 'c-ph', 'c-r', 'c-f', 'p-x', 'p-y', 'p-z']);
+  $('cam-panel').addEventListener('input', e => { if (turns.has(e.target.id)) cine.interrupt(); }, true);
+  $('reset-btn').addEventListener('click', () => cine.interrupt());
+  $('hdri-lock').addEventListener('click', () => setTimeout(() => { if ($('hdri-lock').classList.contains('active') && cine.running) stop(); }));
+
+  /* ── the script for other pages ── */
+  function build({ selector = 'model-viewer', tags = true, indent = '', lead = false } = {}) {
+    const style = st.style, speed = window.rig ? rig.speed : 3;
+    const lines = [
+      `// Studio auto-camera (${style})`,
+      style === 'cinematic' ? '// The camera drifts slowly, then cuts to a new angle. Its height and distance stay as they are.'
+                            : '// The camera orbits the model at a steady speed. Its height and distance stay as they are.',
+      '// It pauses while someone drags or zooms, then carries on from where they left it.',
+      '(() => {',
+      '  const CONFIG = {',
+      `    selector: '${selector}',   // which model-viewers to animate (a CSS selector)`,
+      `    mode: '${style}',   // 'cinematic' or 'circle'`,
+      `    shot: ${n(st.shot)},   // cinematic: seconds spent on each angle`,
+      `    pan: ${n(st.pan)},   // cinematic: degrees the camera drifts during a shot`,
+      `    transition: '${st.transition}',   // cinematic: 'cut' or 'glide' to the next angle`,
+      `    speed: ${n(speed)},   // circle: degrees per second`,
+      '    hold: 1200,   // milliseconds to wait after a visitor lets go',
+      '    respectReducedMotion: true   // stay still for visitors who ask their device for less motion',
+      '  };',
+      '',
+      ...studioAutoCamera.toString().split('\n').map(l => '  ' + l),
+      '',
+      '  const run = () => document.querySelectorAll(CONFIG.selector).forEach(el => studioAutoCamera(el, CONFIG));',
+      "  customElements.whenDefined('model-viewer').then(() => document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', run) : run());",
+      '})();'
+    ];
+    if (!tags) lines.splice(3, 0, '// To use it: save as studio-auto-camera.js and add <' + 'script src="studio-auto-camera.js"></' + 'script> below your <model-viewer>.');
+    const body = lines.map(l => l ? indent + l : l).join('\n');
+    if (!tags) return body + '\n';
+    const open = '<' + 'script>', close = '</' + 'script>';
+    return lead ? '\n  ' + open + '\n' + body + '\n  ' + close : open + '\n' + body + '\n' + close + '\n';
+  }
+
+  let msgTimer = 0;
+  const say = t => { const m = $('rot-msg'); m.textContent = t; clearTimeout(msgTimer); msgTimer = setTimeout(() => { m.textContent = HINT; }, 4500); };
+  async function copy(text) {
+    try { await navigator.clipboard.writeText(text); return true; }
+    catch (_) {
+      const ta = Object.assign(document.createElement('textarea'), { value: text });
+      ta.style.cssText = 'position:fixed;opacity:0'; document.body.append(ta); ta.select();
+      let ok = false; try { ok = document.execCommand('copy'); } catch (__) {}
+      ta.remove(); return ok;
+    }
+  }
+  $('rot-copy').onclick = async () => say(await copy(build()) ? 'Copied. Paste it below your model-viewer.' : 'Could not copy here. Use Save .js instead.');
+  $('rot-save').onclick = () => {
+    const a = Object.assign(document.createElement('a'), {
+      href: URL.createObjectURL(new Blob([build({ tags: false })], { type: 'text/javascript;charset=utf-8' })), download: 'studio-auto-camera.js' });
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    say('Saved studio-auto-camera.js');
+  };
+
+  /* ── presets: the cinematic script rides along in the live code block, and loads back from a saved .txt ── */
+  const presetScript = () => cine.running && st.style === 'cinematic' ? build({ selector: '#mini-viewer', indent: '    ', lead: true }) : '';
+  function importFrom(text) {
+    const m = /Studio auto-camera \((cinematic|circle)\)/.exec(text);
+    if (!m || m[1] !== 'cinematic') { if (cine.running) { cine.stop(); ui(); } return; }
+    const cfg = (/const CONFIG = \{[\s\S]*?\n\s*\};/.exec(text) || [''])[0];
+    const num = (k, d) => { const r = new RegExp('\\b' + k + ': (-?[\\d.]+)').exec(cfg); return r ? +r[1] : d; };
+    const tr = /transition: '(cut|glide)'/.exec(cfg);
+    Object.assign(st, { shot: num('shot', st.shot), pan: num('pan', st.pan), transition: tr ? tr[1] : st.transition });
+    start('cinematic'); cine.interrupt();
+  }
+
+  window.autoRotate = { sync: ui, start, stop, exportScript: build, presetScript, importFrom, get running() { return running(); }, get style() { return st.style; } };
+  $('rot-msg').textContent = HINT;
+  ui();
 })();
 </script>
 <style>
@@ -2070,7 +2355,7 @@ const s2l=v=>(v/=255)<=.04045?v/12.92:((v+.055)/1.055)**2.4, l2s=v=>Math.round(2
 const lin=h=>[1,3,5].map(i=>s2l(parseInt(h.substr(i,2),16)));
 const hex=l=>'#'+l.map(v=>l2s(Math.min(1,Math.max(0,v))).toString(16).padStart(2,'0')).join('');
 const cv=w=>{const c=document.createElement('canvas');c.width=c.height=w;return c};
-const chipBg=k=>{const d=P[k];return d.d.trans?`radial-gradient(circle at 32% 28%,#fff,rgba(255,255,255,0) 30%),radial-gradient(circle,${d.c}33,${d.c}99)`:`radial-gradient(circle at 32% 28%,rgba(255,255,255,.9),rgba(255,255,255,0) 26%),radial-gradient(circle at 50% 60%,${d.c},#000 170%)`};
+const chipBg=(k,col)=>{const d={...(P[k]||{d:{},c:'#888888'})};if(col)d.c=col;return d.d.trans?`radial-gradient(circle at 32% 28%,#fff,rgba(255,255,255,0) 30%),radial-gradient(circle,${d.c}33,${d.c}99)`:`radial-gradient(circle at 32% 28%,rgba(255,255,255,.9),rgba(255,255,255,0) 26%),radial-gradient(circle at 50% 60%,${d.c},#000 170%)`};
 let sel=null, ov=[], drag=0, PHYS, TEX, HL, FLK;
 const grp=id=>ent().groups.find(g=>g.id===id), els=g=>g.els.map(i=>ent().els[i]);
 
@@ -2250,7 +2535,7 @@ function draw(){
   }
   tray.innerHTML=h+'</div>';tray.scrollTop=st;
 }
-window.cmf={ent,P,apply(m){const g=ent()?.groups?.find(g=>g.name===m.g);if(!g)return;if(g.mat)dispose(g.mat);g.mat={k:m.k,p:{...m.p},v:{}};refresh(g);draw()}};
+window.cmf={ent,P,chipBg,apply(m,quiet){const g=ent()?.groups?.find(g=>g.name===m.g);if(!g)return;if(g.mat)dispose(g.mat);g.mat={k:m.k,p:{...m.p},v:{}};refresh(g);if(!quiet)draw()}};
 window.renderPaintTray=draw; tray.classList.add('mx');
 
 let hv=null;
@@ -2464,7 +2749,7 @@ if(mv.loaded)onLoad();
 :root{--r:8px}
 @supports (corner-shape:squircle){:root{--r:12px} *,*::before{corner-shape:squircle}
  .swatch,.paint-swatch,.tab-dot,#drop-ring,.mx-chip i,.mx-g .sw,.mx-ghost,.swatch-custom{corner-shape:round}}
-#panel,#paint-tray,#hdri-panel,#cam-panel,#qr-tray{border-radius:calc(var(--r)*2)!important}
+#panel,#paint-tray,#hdri-panel,#cam-panel,#rot-panel,#qr-tray{border-radius:calc(var(--r)*2)!important}
 button:not(.swatch),select,textarea,input[type=number],input[type=color],.mx-g,.mx-e,.model-tab,.empty-icon,#kg{border-radius:var(--r)!important}
 #kg{position:fixed;z-index:150;top:calc(16px + env(safe-area-inset-top,0px));left:16px;width:40px;height:40px;display:flex;align-items:center;justify-content:center;gap:1px;background:var(--ui-bg);border:1px solid var(--ui-border);font:700 15px 'D-DIN Condensed',sans-serif;letter-spacing:.04em;color:var(--ui-muted);text-decoration:none}
 #kg i{font-style:normal;color:rgba(91,160,164,.4)}#kg em{color:var(--c-accent)}
@@ -2538,7 +2823,7 @@ document.querySelector('#studio-swatches [data-color="#2a2a2a"]').click();isDark
 const $ = id => document.getElementById(id), mv = $('mv'), gb = $('gb');
 const btn = document.createElement('button'); btn.className = 'icon-btn'; btn.title = 'Gumball'; btn.setAttribute('aria-label', 'Gumball');
 btn.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 14V3m0 11 8 5m-8-5-8 5M9 6l3-3 3 3"/></svg>';
-$('cam-btn').after(btn);
+$('ui-btn').before(btn);   // first button of the interface group
 let on = false, pts = null, drag = null, last = '', loop = 0;
 const line = d => `<path class="hit" d="${d}"/><path d="${d}"/>`;
 // v is a point in the scene frame, where the camera looks at the origin
@@ -2564,7 +2849,7 @@ function draw() {
   gb.querySelector('[data-h=r]').innerHTML = line(ring);
   gb.querySelector('[data-h=c]').innerHTML = `<circle cx="${o.x}" cy="${o.y}" r="6"/>`;
 }
-btn.onclick = () => { on = !on; last = ''; btn.classList.toggle('active', on); gb.classList.toggle('on', on); cancelAnimationFrame(loop); if (on) { if (rig.spin) $('rotate-btn').click(); draw(); } };
+btn.onclick = () => { on = !on; last = ''; btn.classList.toggle('active', on); gb.classList.toggle('on', on); cancelAnimationFrame(loop); if (on) { window.autoRotate?.stop(); draw(); } };
 const angle = e => Math.atan2(e.clientY - pts.o.y, e.clientX - pts.o.x);
 gb.addEventListener('pointerdown', e => {
   const k = e.target.closest('[data-h]')?.dataset.h; if (!k || !pts) return;
@@ -2611,7 +2896,7 @@ read();
 })();
 </script>
 <style>
-#hdri-panel,#cam-panel,#paint-tray,#pal-panel{padding:16px!important}
+#hdri-panel,#cam-panel,#rot-panel,#paint-tray{padding:16px!important}
 .paint-group{margin-bottom:16px}
 .dd{position:relative;width:100%;margin:8px 0}
 .dd>button,.dd-list button,.ui-b{display:block;width:100%;padding:8px 16px;background:var(--ui-bg);border:1px solid var(--ui-border);color:var(--ui-text);font:11px var(--f-body);text-align:left;cursor:pointer}
@@ -2619,12 +2904,38 @@ read();
 .dd-list[hidden]{display:none}
 .dd-list button[aria-selected=true],.ui-b.active{color:var(--c-accent);border-color:var(--c-accent)}
 .fx{display:grid;gap:8px;margin:8px 0}
-.pal-row{display:grid;grid-template-columns:56px repeat(5,28px) 1fr;gap:8px;align-items:center;margin:8px 0;font:10px var(--f-body);color:var(--ui-muted)}
-.pal-slot{width:28px;height:28px;padding:0;border:1px dashed var(--ui-muted);background:none;cursor:pointer}
-.pal-slot.sel{outline:2px solid var(--c-accent);outline-offset:2px}
-.pal-row .ui-b{padding:4px 8px}
-#pal-panel{position:fixed;left:16px;top:72px;width:340px;max-width:calc(100vw - 32px);max-height:calc(100vh - 160px);overflow:auto;z-index:60;background:var(--ui-bg);border:1px solid var(--ui-border);color:var(--ui-text);cursor:move;touch-action:none}
-#pal-panel:empty{display:none}
+.pal{margin-bottom:12px}.pal:empty{display:none}
+.pal-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:4px}
+.pal-head .paint-label{margin:0}
+.pal-ico{width:22px;height:22px;padding:0;border:0;background:none;color:var(--ui-muted);display:flex;align-items:center;justify-content:center;cursor:pointer;flex:none;transition:background var(--dur-fast),color var(--dur-fast)}
+.pal-ico:hover:not(:disabled){background:rgba(128,128,128,.14);color:var(--ui-text)}
+.pal-ico:disabled{opacity:.35;cursor:default}
+.pal-set{padding:8px 0}.pal-set+.pal-set{border-top:1px solid var(--ui-border)}
+.pal-top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;font:10px var(--f-body);color:var(--ui-muted)}
+.pal-layer{max-width:62%;padding:3px 8px;background:none;border:1px solid var(--ui-border);color:var(--ui-text);font:10px var(--f-body);cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pal-layer:hover{border-color:var(--ui-muted)}
+.pal-layer.unset{color:var(--c-accent);border-color:var(--c-accent)}
+.pal-list{display:grid;gap:2px;max-height:132px;overflow:auto;margin:-2px 0 8px}
+.pal-list button{padding:5px 8px;background:none;border:1px solid transparent;color:var(--ui-text);font:10px var(--f-body);text-align:left;cursor:pointer}
+.pal-list button:hover:not(:disabled){background:rgba(128,128,128,.1)}
+.pal-list button[aria-selected=true]{color:var(--c-accent);border-color:rgba(91,160,164,.35);background:rgba(91,160,164,.12)}
+.pal-list button:disabled{opacity:.35;cursor:default}
+.pal-line{display:flex;align-items:center;gap:8px}
+.pal-sws{display:flex;gap:8px;flex:1;min-width:0}
+.pal-sw{width:26px;height:26px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(0,0,0,.18);cursor:pointer;flex:none;box-sizing:border-box;transition:transform var(--dur-fast),box-shadow var(--dur-fast)}
+.pal-sw:hover{transform:scale(1.1)}
+.pal-sw.empty{box-shadow:none;border:1.5px dashed var(--ui-micro);background:none}
+.pal-sw.arm{border-color:var(--c-accent)}
+.pal-sw.on{box-shadow:inset 0 0 0 1px rgba(0,0,0,.18),0 0 0 2px var(--ui-bg),0 0 0 3.5px var(--c-accent)}
+.pal-sw:focus-visible{outline:2px solid var(--c-accent);outline-offset:3px}
+.pal-tools{display:flex;align-items:center;gap:4px;flex:none}
+.pal-col.off{opacity:.35;pointer-events:none}
+.pal .mx-hint{margin-top:8px}
+@supports (corner-shape:squircle){.pal-sw{corner-shape:round}}
+#pal-panel{position:fixed;left:16px;top:72px;width:252px;max-width:calc(100vw - 32px);max-height:calc(100vh - 160px);overflow:auto;z-index:60;padding:12px;background:var(--ui-bg);border:1px solid var(--ui-border);border-radius:calc(var(--r)*2);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);box-shadow:0 4px 32px rgba(0,0,0,.12);color:var(--ui-text);font-family:var(--f-body);cursor:move;touch-action:none}
+#pal-panel::before{content:"";display:block;width:36px;height:4px;border-radius:2px;margin:0 auto 10px;background:var(--ui-muted);opacity:.5}
+#pal-panel .pal{margin:0;cursor:auto}
+#pal-panel:empty,#pal-panel[hidden]{display:none}
 </style>
 <div id="pal-panel"></div>
 <script>
@@ -2642,39 +2953,99 @@ function dd(s){
 const scan=()=>document.querySelectorAll('select:not([data-dd])').forEach(dd);
 new MutationObserver(scan).observe(document.body,{childList:true,subtree:true});scan();
 
-// CMF palettes
-const box=el('div','paint-group'),home=$('pal-panel'),tray=$('paint-tray');
-let open=false,out=false,sel=null;
-const pal=()=>{const e=window.cmf?.ent();return e&&(e.pal??=[Array(5).fill(null),Array(5).fill(null)])};
-function assign(r,i,key){const d=cmf.P[key],s=pal()[r];s[i]={g:s[i]?.g,n:d.n,k:d.base||key,p:{...d.d,color:d.c}};sel=[r,i];render()}
-function btn(text,fn,c='ui-b'){const b=el('button',c,text);b.type='button';b.onclick=fn;return b}
-function pick(first,list,value,fn){const s=el('select');s.add(new Option(first,''));list.forEach(([v,t])=>s.add(new Option(t,v)));s.value=value;s.onchange=()=>s.value&&fn(s.value);return s}
-function render(){
-  const rows=pal();box.replaceChildren();if(!rows)return;
-  box.append(btn(`CMF palettes ${open?'▾':'▸'}`,()=>{open=!open;render()}));
-  if(!open&&!out)return;
-  rows.forEach((slots,r)=>{
-    const row=el('div','pal-row');row.append(el('span','',`Palette ${r+1}`));
-    slots.forEach((m,i)=>{const b=btn('',()=>{sel=[r,i];render()},'pal-slot'+(sel&&sel[0]===r&&sel[1]===i?' sel':''));b.dataset.slot=r+','+i;
-      b.title=m?`${m.n}${m.g?' → '+m.g:''}`:'Empty slot';if(m){b.style.background=m.p.color;b.style.borderStyle='solid'}row.append(b)});
-    row.append(btn('Apply',()=>slots.forEach(m=>m?.g&&cmf.apply(m))));box.append(row);
-  });
-  if(sel){const[r,i]=sel,m=rows[r][i],groups=cmf.ent().groups||[];
-    box.append(pick(m?m.n:'Choose material',Object.entries(cmf.P).map(([k,d])=>[k,d.n]),'',k=>assign(r,i,k)));
-    if(m)box.append(pick('Assign to layer',groups.map(g=>[g.name,g.name.replace(/_/g,' ')]),m.g||'',g=>{m.g=g;render()}),btn('Clear slot',()=>{rows[r][i]=null;render()}));
+// CMF palettes: two palettes, each bound to ONE layer. Clicking a swatch repaints that layer straight away.
+const box=el('div','paint-group pal'),home=$('pal-panel'),tray=$('paint-tray');
+const POP='<path d="M14 4h6v6M20 4l-8 8M10 6H5v13h13v-5"/>',DOCK='<path d="M4 14h6v6M3 21l7-7M20 10h-6V4M21 3l-7 7"/>';
+let out=false,arm=null,cur=null,openList=null,lastEnt=null;
+const cmfEnt=()=>window.cmf?.ent();
+const hexOf=m=>String(m.p.color).toLowerCase();
+const isOn=(m,g)=>!!(m&&g?.mat&&g.mat.k===m.k&&String(g.mat.p.color).toLowerCase()===hexOf(m));
+// palette = {g: layer name, s: five slots}; older saves stored two bare arrays of slots, each slot carrying its own layer
+function pal(){
+  const e=cmfEnt();if(!e)return null;
+  if(!(Array.isArray(e.pal)&&e.pal.length===2&&e.pal.every(x=>x&&!Array.isArray(x)&&Array.isArray(x.s)))){
+    const o=Array.isArray(e.pal)?e.pal:[];
+    e.pal=[0,1].map(r=>{const x=o[r],a=Array.isArray(x)?x:x?.s||[];
+      return{g:(Array.isArray(x)?a.find(m=>m?.g)?.g:x?.g)||null,s:Array.from({length:5},(_,i)=>a[i]?{n:a[i].n,k:a[i].k,p:a[i].p}:null)}});
   }
-  box.append(btn(out?'Dock to materials':'Separate panel',()=>{out=!out;place()}));
+  return e.pal;
+}
+function btn(text,fn,c='ui-b'){const b=el('button',c,text);b.type='button';b.onclick=fn;return b}
+function ico(path,title,fn){const b=el('button','pal-ico');b.type='button';b.title=title;b.setAttribute('aria-label',title);
+  b.innerHTML=`<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${path}</svg>`;b.onclick=fn;return b}
+function paintLayer(p,m,quiet){if(p.g&&m)cmf.apply({...m,g:p.g},quiet)}
+function fill(r,i,key,advance){
+  const d=cmf.P[key],p=pal()[r];if(!d)return;
+  p.s[i]={n:d.n,k:d.base||key,p:{...d.d,color:d.c}};cur=[r,i];
+  const nx=advance?p.s.findIndex((m,j)=>!m&&j>i):-1;arm=nx>=0?[r,nx]:null;
+  paintLayer(p,p.s[i]);render();
+}
+function tapSlot(r,i){
+  const p=pal()[r],m=p.s[i];
+  if(!m){arm=arm&&arm[0]===r&&arm[1]===i?null:[r,i];render();return}
+  arm=null;cur=[r,i];
+  if(!p.g){openList=r;render();return}
+  paintLayer(p,m);render();
+}
+function render(){
+  box.replaceChildren();
+  const rows=pal(),en=cmfEnt();
+  if(en!==lastEnt){lastEnt=en;arm=cur=openList=null}
+  home.hidden=true;
+  if(!rows||!en?.groups)return;
+  const head=el('div','pal-head');
+  head.append(el('span','paint-label','Palettes'),out?ico(DOCK,'Dock back into Materials',()=>{out=false;place()}):ico(POP,'Pop out as a floating panel',()=>{out=true;place()}));
+  box.append(head);
+  rows.forEach((p,r)=>{
+    const g=en.groups.find(x=>x.name===p.g),other=rows[1-r].g,set=el('div','pal-set');
+    const top=el('div','pal-top');top.append(el('span','',`Palette ${r+1}`));
+    const lb=el('button','pal-layer'+(p.g?'':' unset'),(p.g?p.g.replace(/_/g,' '):'Choose layer')+' ▾');lb.type='button';
+    lb.title='The layer this palette paints';lb.onclick=()=>{openList=openList===r?null:r;render()};top.append(lb);set.append(top);
+    if(openList===r){
+      const l=el('div','pal-list');
+      const none=el('button','','No layer');none.type='button';none.setAttribute('aria-selected',!p.g);none.onclick=()=>{p.g=null;openList=null;render()};l.append(none);
+      en.groups.forEach(x=>{const b=el('button','',x.name.replace(/_/g,' ')+(x.name===other?' (Palette '+(2-r)+')':''));b.type='button';b.disabled=x.name===other;
+        b.setAttribute('aria-selected',x.name===p.g);b.onclick=()=>{p.g=x.name;openList=null;render()};l.append(b)});
+      set.append(l);
+    }
+    const line=el('div','pal-line'),sws=el('div','pal-sws'),dots=[];
+    const tm=cur&&cur[0]===r?p.s[cur[1]]:null,live=tm&&isOn(tm,g);
+    p.s.forEach((m,i)=>{
+      const d=el('div','pal-sw'+(m?'':' empty')+(m&&isOn(m,g)?' on':'')+(arm&&arm[0]===r&&arm[1]===i?' arm':''));
+      d.tabIndex=0;d.setAttribute('role','button');d.dataset.slot=r+','+i;
+      if(m){d.style.background=cmf.chipBg(m.k,m.p.color);d.title=m.n+(p.g?'':' (choose a layer first)')}else d.title='Empty. Click it, then pick a material, or drag a material here';
+      d.onclick=()=>tapSlot(r,i);d.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();tapSlot(r,i)}};
+      dots.push(d);sws.append(d);
+    });
+    const tools=el('div','pal-tools'),cw=el('label','swatch-custom pal-col'+(tm?'':' off'));cw.title='Change this swatch\u2019s colour';
+    const inp=document.createElement('input');inp.type='color';inp.value=tm?tm.p.color:'#888888';inp.disabled=!tm;
+    cw.append(inp);cw.insertAdjacentHTML('beforeend','<svg width="10" height="10" viewBox="0 0 10 10" fill="none"><circle cx="5" cy="5" r="3.5" stroke="currentColor" stroke-width="1"/></svg>');
+    if(tm){
+      inp.oninput=()=>{tm.p.color=inp.value;dots[cur[1]].style.background=cmf.chipBg(tm.k,tm.p.color);if(live)paintLayer(p,tm,true)};
+      inp.onchange=()=>{if(live)paintLayer(p,tm);render()};
+    }
+    const clr=ico('<path d="M6 6l12 12M18 6 6 18"/>','Empty this swatch',()=>{p.s[cur[1]]=null;cur=null;render()});clr.disabled=!tm;
+    tools.append(cw,clr);line.append(sws,tools);set.append(line);box.append(set);
+  });
+  const any=rows.some(p=>p.s.some(Boolean));
+  box.append(el('p','mx-hint',arm?'Now click a material above to fill the highlighted circle.':any?'Click a circle to repaint its layer. Drag a material onto a circle to replace it.':'Choose a layer, then drag materials onto the circles, or click a circle and then a material.'));
+  if(out)home.hidden=false;
 }
 function place(){
-  if(out)home.replaceChildren(btn('×',()=>{out=false;place()},'px'),box);else{home.replaceChildren();tray.querySelector('.mx-body')?.prepend(box)}
+  if(out)home.replaceChildren(box);
+  else{home.replaceChildren();const body=tray.querySelector('.mx-body'),first=body?.querySelector('.paint-group');first?first.after(box):body?.append(box)}
   render();
 }
 new MutationObserver(place).observe(tray,{childList:true});
 let chip=null;
-document.addEventListener('pointerdown',e=>{chip=e.target.closest?.('[data-chip]')?.dataset.chip},true);
-document.addEventListener('pointerup',e=>{const t=chip&&document.elementFromPoint(e.clientX,e.clientY)?.closest('[data-slot]');if(t)assign(...t.dataset.slot.split(',').map(Number),chip);chip=null},true);
+document.addEventListener('pointerdown',e=>{
+  const c=e.target.closest?.('[data-chip]');chip=c?.dataset.chip||null;
+  // with an empty circle armed, tapping a material fills it instead of painting the selected layer
+  if(c&&arm&&!e.button&&!e.target.closest('[data-delp]')&&pal()){e.preventDefault();e.stopPropagation();const[r,i]=arm;chip=null;fill(r,i,c.dataset.chip,true)}
+},true);
+document.addEventListener('pointerup',e=>{const t=chip&&document.elementFromPoint(e.clientX,e.clientY)?.closest('[data-slot]');if(t&&pal()){const[r,i]=t.dataset.slot.split(',').map(Number);fill(r,i,chip,false)}chip=null},true);
 let from=null;
-home.addEventListener('pointerdown',e=>{if(e.target.closest('button'))return;const r=home.getBoundingClientRect();from=[e.clientX-r.left,e.clientY-r.top];home.setPointerCapture(e.pointerId)});
+home.addEventListener('pointerdown',e=>{if(e.target.closest('button,input,label,.pal-sw,.pal-list'))return;const r=home.getBoundingClientRect();from=[e.clientX-r.left,e.clientY-r.top];home.setPointerCapture(e.pointerId)});
 home.addEventListener('pointermove',e=>{if(!from)return;const s=(v,max)=>Math.round(Math.max(0,Math.min(max,v))/8)*8+'px';home.style.left=s(e.clientX-from[0],innerWidth-home.offsetWidth);home.style.top=s(e.clientY-from[1],innerHeight-40)});
 home.addEventListener('pointerup',()=>{from=null});
 
@@ -2875,7 +3246,7 @@ customElements.whenDefined('effect-composer').then(()=>{if(mv.loaded)effects();e
 #wg.on{display:block}
 #wg path{fill:none;stroke:var(--c-accent);stroke-width:1;opacity:.35}
 #wg path.ax{opacity:.8;stroke-width:1.5}
-body.ui-hidden :is(#panel,#paint-tray,#hdri-panel,#cam-panel,#qr-tray,#pal-panel,#model-badge,#drag-hint,#kg,#gb,#wg,#drop-overlay,#empty-state){display:none!important}
+body.ui-hidden :is(#panel,#paint-tray,#hdri-panel,#cam-panel,#rot-panel,#qr-tray,#pal-panel,#model-badge,#drag-hint,#kg,#gb,#wg,#drop-overlay,#empty-state){display:none!important}
 #ui-toast{position:fixed;left:50%;top:24px;transform:translateX(-50%);z-index:300;padding:8px 16px;background:var(--ui-bg);border:1px solid var(--ui-border);border-radius:12px;font:11px var(--f-body);color:var(--ui-muted);opacity:0;pointer-events:none;transition:opacity .3s;white-space:nowrap;max-width:calc(100vw - 24px);overflow:hidden;text-overflow:ellipsis}
 #ui-toast.show{opacity:1}
 </style>
