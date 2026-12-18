@@ -339,29 +339,6 @@ model-viewer::part(default-progress-bar) {
   flex-shrink: 0;
 }
 
-#tab-add {
-  width: 32px;
-  height: 32px;
-  padding: 0;
-  background: rgba(91,160,164,0.08);
-  border: 1px solid rgba(91,160,164,0.2);
-  border-radius: 6px;
-  color: var(--c-accent);
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  transition: background var(--dur-fast), border-color var(--dur-fast);
-}
-#tab-add:hover {
-  background: rgba(91,160,164,0.15);
-  border-color: rgba(91,160,164,0.35);
-}
-#tab-add:active {
-  transform: scale(0.95);
-}
-
 /* ─ Control row (buttons below) ─ */
 .control-row {
   display: flex;
@@ -1086,22 +1063,6 @@ function renderSwitcher() {
     }
   });
 
-  // Add-model button (THIS IS THE PLUS BUTTON)
-  const sep = document.createElement('div');
-  sep.className = 'tab-divider';
-  switcherSection.appendChild(sep);
-
-  const addBtn = document.createElement('button');
-  addBtn.id = 'tab-add';
-  addBtn.type = 'button';
-  addBtn.title = 'Add model';
-  addBtn.innerHTML = `<svg width="11" height="11" viewBox="0 0 12 12" fill="none"><path d="M6 2v8M2 6h8" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>`;
-  addBtn.addEventListener('click', (e) => {
-    e.preventDefault();
-    e.stopPropagation();
-    fileInputTray.click();
-  });
-  switcherSection.appendChild(addBtn);
 }
 
 // ── LOAD FROM FILE ──
@@ -1347,19 +1308,12 @@ function renderQR() {
 function setQrOpen(open) {
   qrTray.classList.toggle('open', open);
   qrBtn.classList.toggle('active', open);
-  if (open) {
-    renderQR();
-    paintTray.classList.remove('open');
-    document.getElementById('paint-btn').classList.remove('active');
-  }
+  if (open) renderQR();
 }
 
 qrBtn.addEventListener('click', e => { e.stopPropagation(); setQrOpen(!qrTray.classList.contains('open')); });
-document.getElementById('paint-btn').addEventListener('click', () => {
-  if (paintTray.classList.contains('open')) setQrOpen(false);
-});
-document.addEventListener('click', e => {
-  if (qrTray.classList.contains('open') && !qrTray.contains(e.target) && !qrBtn.contains(e.target)) setQrOpen(false);
+document.addEventListener('click', e => {   // a click on the viewer dismisses it; using the toolbar or another pop-up does not
+  if (qrTray.classList.contains('open') && !e.target.closest('#qr-tray, #qr-btn, #panel, #paint-tray, #hdri-panel, #cam-panel, #rot-panel, #pal-panel, #dl-menu')) setQrOpen(false);
 });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') setQrOpen(false); });
 
@@ -1457,7 +1411,6 @@ initPreload();
   const set = (id, v) => $(id).classList.toggle('active', v);
   const show = v => {
     panel.classList.toggle('open', v);
-    if (v) { $('paint-tray').classList.remove('open'); $('paint-btn').classList.remove('active'); }
   };
   const scene = () => {
     const bg = on('hdri-bg') && list.value;
@@ -1567,7 +1520,6 @@ initPreload();
  #paint-tray,#hdri-panel,#cam-panel,#rot-panel,#qr-tray{top:var(--s-2);right:var(--s-2);left:auto;bottom:auto;margin:0;max-height:calc(100vh - 32px);overflow:auto;cursor:move;touch-action:none}
  #paint-tray,#hdri-panel,#cam-panel,#rot-panel{transform:translateY(8px)}
  #paint-tray.open,#hdri-panel.open,#cam-panel.open,#rot-panel.open{transform:none}
- #cam-panel{right:312px}
  #paint-tray::before,#hdri-panel::before,#cam-panel::before,#rot-panel::before,#qr-tray::before{content:"";display:block;width:36px;height:4px;border-radius:2px;margin:0 auto 10px;background:var(--ui-muted);opacity:.5}
 }
 </style>
@@ -2049,7 +2001,6 @@ function refit() {
     $('cam-btn').classList.toggle('active', open);
     if (open) { camLimits(); sync(); }
   };
-  $('qr-btn').addEventListener('click', () => $('hdri-panel').classList.remove('open'));
   // drag any pop-up by its empty areas (desktop)
   const wide = matchMedia('(min-width:761px)');
   const boxes = ['paint-tray', 'hdri-panel', 'cam-panel', 'rot-panel', 'qr-tray'].map($);
@@ -2074,7 +2025,7 @@ function refit() {
       from = null; document.body.classList.remove('dragging');
     });
   });
-  wide.onchange = () => boxes.forEach(el => ['left', 'top', 'right'].forEach(p => el.style.removeProperty(p)));
+  wide.onchange = () => boxes.forEach(el => ['left', 'top', 'right', 'max-height'].forEach(p => el.style.removeProperty(p)));
 })();
 </script>
 <script>
@@ -2181,7 +2132,6 @@ function studioAutoCamera(el, options) {
 (() => {
   const $ = id => document.getElementById(id), mv = $('mv'), panel = $('rot-panel'), btn = $('rotate-btn');
   const n = (x, d = 2) => +(+x).toFixed(d);
-  const wide = matchMedia('(min-width:761px)');
   const st = { style: 'circle', shot: 6, pan: 12, panSpeed: 2, transition: 'cut' };
   const HINT = 'Works with any model-viewer. The settings sit in CONFIG at the top of the script.';
   const DESC = {
@@ -2234,18 +2184,10 @@ function studioAutoCamera(el, options) {
   function setOpen(v) {
     panel.classList.toggle('open', v);
     panel.inert = !v;
-    if (v) {
-      $('paint-tray').classList.remove('open'); $('paint-btn').classList.remove('active');
-      $('hdri-panel').classList.remove('open');
-      window.setQrOpen?.(false);
-      if (!wide.matches && $('cam-panel').classList.contains('open')) $('cam-btn').click();   // phones: one pop-up at a time
-    }
     ui();
   }
   btn.addEventListener('click', e => { e.stopPropagation(); setOpen(!panel.classList.contains('open')); });
   $('rot-x').onclick = () => setOpen(false);
-  ['paint-btn', 'qr-btn', 'light-custom'].forEach(id => $(id).addEventListener('click', () => setOpen(false)));
-  $('cam-btn').addEventListener('click', () => { if (!wide.matches) setOpen(false); });
   addEventListener('keydown', e => { if (e.key === 'Escape' && panel.classList.contains('open')) setOpen(false); });
 
   /* ── controls ── */
@@ -3570,62 +3512,88 @@ body.ui-hidden #dl-menu{display:none}
 })();
 </script>
 <script>
-/* Pop-out discipline: a menu never opens on top of another.
-   Phones: one pop-up at a time. Desktop: an opening pop-up stays where it is if that spot is free,
-   otherwise it moves to the nearest free spot (one --s-2 step from its neighbours) and goes home when it closes. */
+/* Pop-out layout. A menu never opens on top of another or under the toolbar.
+   Phones: one pop-up at a time, docked above the toolbar.
+   Desktop: each pop-up starts in a top corner (camera: left, the rest: right), one grid step in from the edges.
+   If that corner is taken it goes below what is there, and when the column is full it starts a new column
+   one grid step further towards the centre. Nothing closes another pop-up unless the screen has no room left. */
 (() => {
   const $ = id => document.getElementById(id);
   const wide = matchMedia('(min-width:761px)');
-  const GAP = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--s-2')) || 16;
+  const M = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--s-2')) || 16;   // the grid step used for every margin
   const off = (id, btn) => () => { $(id).classList.remove('open'); if (btn) $(btn).classList.remove('active'); };
   const menus = [
-    { el: $('paint-tray'), close: off('paint-tray', 'paint-btn') },
-    { el: $('hdri-panel'), close: off('hdri-panel') },
-    { el: $('cam-panel'),  close: off('cam-panel', 'cam-btn') },
-    { el: $('rot-panel'),  close: () => window.autoRotate?.close() },
-    { el: $('qr-tray'),    close: () => window.setQrOpen ? window.setQrOpen(false) : $('qr-tray').classList.remove('open') },
-    { el: $('dl-menu'),    close: () => window.dlMenu?.close(), fixed: true }   // anchored to its button, so it cannot move
+    { el: $('paint-tray'), side: 'right', close: off('paint-tray', 'paint-btn') },
+    { el: $('hdri-panel'), side: 'right', close: off('hdri-panel') },
+    { el: $('cam-panel'),  side: 'left',  close: off('cam-panel', 'cam-btn') },
+    { el: $('rot-panel'),  side: 'right', close: () => window.autoRotate?.close() },
+    { el: $('qr-tray'),    side: 'right', close: () => window.setQrOpen ? window.setQrOpen(false) : $('qr-tray').classList.remove('open') },
+    { el: $('dl-menu'),    fixed: true,    close: () => window.dlMenu?.close() }   // hangs off the toolbar, so it cannot move
   ];
+  const pal = $('pal-panel');                                                       // the palettes panel is fixed: other pop-ups work around it
+  const palOpen = () => !pal.hidden && pal.childElementCount > 0 && pal.getClientRects().length > 0;
   const isOpen = m => m.fixed ? !m.el.hidden : m.el.classList.contains('open');
-  const rect = el => {            // where the pop-up will rest (its 8px slide-in offset removed)
+  const rect = el => {              // where the element rests, without its 8px slide-in offset
     const b = el.getBoundingClientRect(); let dy = 0;
     try { dy = new DOMMatrix(getComputedStyle(el).transform).m42; } catch (_) {}
     return { l: b.left, t: b.top - dy, r: b.right, b: b.bottom - dy };
   };
-  const clash = (a, b) => a.l < b.r + GAP - 1 && a.r + GAP - 1 > b.l && a.t < b.b + GAP - 1 && a.b + GAP - 1 > b.t;
-  const home = m => {             // back to its usual spot once it has closed, unless the person has dragged it since
-    const el = m.el; if (!m.auto || `${el.style.left},${el.style.top}` !== m.auto) return;
-    ['left', 'top', 'right'].forEach(p => el.style.removeProperty(p)); m.auto = null;
+  const clash = (a, b, g = M) => a.l < b.r + g - .5 && a.r + g > b.l + .5 && a.t < b.b + g - .5 && a.b + g > b.t + .5;
+  const floor = () => { const bar = $('panel'); return (bar && !bar.classList.contains('hidden') && bar.getClientRects().length ? bar.getBoundingClientRect().top : innerHeight) - M; };
+  const obstacles = m => [...menus.filter(o => o !== m && isOpen(o)).map(o => rect(o.el)), ...(palOpen() ? [rect(pal)] : [])];
+  const put = (m, x, y, room) => {
+    Object.assign(m.el.style, { left: x + 'px', top: y + 'px', right: 'auto', maxHeight: Math.max(120, room) + 'px' });
+    m.auto = `${m.el.style.left},${m.el.style.top}`; return true;
   };
+  const home = m => {               // back to the stock position after closing, unless the person dragged it
+    if (!m.auto || `${m.el.style.left},${m.el.style.top}` !== m.auto) return;
+    ['left', 'top', 'right', 'max-height'].forEach(p => m.el.style.removeProperty(p)); m.auto = null;
+  };
+
+  function place(m) {
+    const el = m.el, keep = el.style.maxHeight; el.style.maxHeight = 'none';
+    const w = el.offsetWidth, h = el.offsetHeight; el.style.maxHeight = keep;      // its natural size
+    const B = floor(), obs = obstacles(m), right = m.side === 'right';
+    const corner = right ? innerWidth - M - w : M;
+    const xs = [...new Set([corner, ...obs.map(o => right ? o.l - M - w : o.r + M)])]
+      .filter(x => x >= M - .5 && x + w <= innerWidth - M + .5).sort((a, b) => right ? b - a : a - b);   // corner first, then towards the centre
+    const ys = [...new Set([M, ...obs.map(o => o.b + M)])].sort((a, b) => a - b);                          // top first, then below what is there
+    let best = null;                                                               // if it cannot fit whole, the roomiest slot (it scrolls inside)
+    for (const x of xs) for (const y of ys) {
+      const room = B - y; if (room < Math.min(h, 200)) continue;
+      if (obs.some(o => clash({ l: x, t: y, r: x + w, b: y + Math.min(h, room) }, o))) continue;
+      if (room >= h) return put(m, x, y, room);                                    // the whole pop-up fits here
+      if (!best || room > best.room) best = { x, y, room };
+    }
+    if (best) return put(m, best.x, best.y, best.room);
+    return false;
+  }
 
   function settle(m) {
     const others = menus.filter(o => o !== m && isOpen(o));
-    if (!others.length) return;
-    if (!wide.matches) { others.forEach(o => o.close()); return; }
-    const boxes = others.map(o => rect(o.el)), me = rect(m.el);
-    if (m.fixed) { others.forEach((o, i) => { if (clash(me, boxes[i])) o.close(); }); return; }
-    if (!boxes.some(b => clash(me, b))) return;
-    const w = me.r - me.l, h = me.b - me.t;
-    const xs = [innerWidth - w - GAP, ...boxes.flatMap(b => [b.l - GAP - w, b.r + GAP])].sort((a, b) => b - a);
-    const ys = [GAP, ...boxes.map(b => b.b + GAP)].sort((a, b) => a - b);
-    for (const y of ys) for (const x of xs) {
-      if (x < GAP - .5 || x + w > innerWidth - GAP + .5 || y + h > innerHeight - GAP + .5) continue;
-      const spot = { l: x, t: y, r: x + w, b: y + h };
-      if (boxes.some(b => clash(spot, b))) continue;
-      Object.assign(m.el.style, { left: x + 'px', top: y + 'px', right: 'auto' });
-      m.auto = `${m.el.style.left},${m.el.style.top}`; return;
-    }
-    others.forEach(o => o.close());   // no free spot on this screen: the one opening wins
+    if (!wide.matches) { others.forEach(o => o.close()); return; }                 // phones: one pop-up at a time
+    if (m.fixed) { const me = rect(m.el); others.forEach(o => { if (clash(me, rect(o.el), 0)) o.close(); }); return; }
+    const dragged = m.el.style.left && `${m.el.style.left},${m.el.style.top}` !== m.auto;
+    if (dragged && !obstacles(m).some(o => clash(rect(m.el), o, 0))) return;       // somewhere the person put it, and it is clear
+    if (place(m)) return;
+    others.forEach(o => o.close());                                                // no room anywhere: the one being opened wins
+    const B = floor(), w = m.el.offsetWidth;
+    put(m, m.side === 'right' ? innerWidth - M - w : M, M, B - M);
   }
 
   menus.forEach(m => {
     let was = isOpen(m);
     new MutationObserver(() => {
       const now = isOpen(m); if (now === was) return; was = now;
-      if (now) requestAnimationFrame(() => { if (isOpen(m)) settle(m); });   // after the pop-up has filled itself in
-      else setTimeout(() => { if (!isOpen(m)) home(m); }, 450);               // after its fade-out
+      if (now) { settle(m); requestAnimationFrame(() => { if (isOpen(m)) settle(m); }); }   // again once it has filled itself in
+      else setTimeout(() => { if (!isOpen(m)) home(m); }, 450);                              // after its fade-out
     }).observe(m.el, { attributes: true, attributeFilter: ['class', 'hidden'] });
   });
+  new MutationObserver(() => {      // the palettes panel appeared: move whatever it would sit on
+    if (!palOpen() || !wide.matches) return;
+    const p = rect(pal);
+    menus.filter(m => !m.fixed && isOpen(m)).forEach(m => { if (clash(rect(m.el), p, 0)) settle(m); });
+  }).observe(pal, { attributes: true, attributeFilter: ['hidden'], childList: true });
 })();
 </script>
 </body>
