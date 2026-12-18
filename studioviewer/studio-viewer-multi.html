@@ -1619,6 +1619,24 @@ function refit() {
       mv.resetTurntableRotation(this.yaw);
       mv.cameraTarget = `${t[0]}m ${t[1]}m ${t[2]}m`;
       if (jump) mv.jumpCameraToGoal();
+      this.pinGround();
+    },
+    /* model-viewer keeps the HDRI ground centred on the camera focus, so moving the focus (pan, snap camera to car) would drag the
+       ground along and make the car look as if it moved over it. Hooking updateTarget lets the ground sit at a fixed world point
+       instead (the spot under the car's starting position), so a camera move slides the ground and a car move slides the car. */
+    pinGround() {
+      const s = getThreeScene();
+      if (!s || typeof s.updateTarget !== 'function') return;
+      if (!s.rigHooked) {
+        s.rigHooked = true;
+        const orig = s.updateTarget.bind(s);
+        s.updateTarget = d => { const r = orig(d); rig.pinGround(); return r; };
+      }
+      const g = s.groundedSkybox, t = s.target?.position;
+      if (!g || !t) return;
+      let S = [0, 0, 0];   // offset of the ground's centre from the focus, in the model's frame (0 = default: centred on the focus)
+      if (this.ready) S = rotY(-this.yaw, [this.C0[0] - this.T[0], 0, this.C0[2] - this.T[2]]);
+      g.position.x = -t.x + S[0]; g.position.z = -t.z + S[2];
     },
     setYaw(a) { this.yaw = a; this.apply(); },
     setCar(x, z) { this.car.x = x; this.car.z = z; this.apply(); },
@@ -1820,6 +1838,28 @@ function refit() {
       setTimeout(() => v.setAttribute('max-camera-orbit', v.getAttribute('max-camera-orbit').trim() + (v.farToggle = v.farToggle ? '' : ' ')), 50);
     });
   ${E}`;
+    // model-viewer centres the HDRI ground on the camera focus. When the focus is not on the car, pin the ground to a fixed spot instead.
+    const W = [rig.C0[0] - rig.T[0], rig.C0[2] - rig.T[2]];
+    if (a['skybox-height'] && Math.hypot(W[0], W[1]) > 0.002) text += '\n  ' + S + '\n' + [
+      '    // Keeps the HDRI ground fixed in the world when the camera looks somewhere other than the car',
+      '    customElements.whenDefined("model-viewer").then(() => {',
+      "      const el = document.getElementById('mini-viewer');",
+      `      const W = [${n(W[0], 4)}, ${n(W[1], 4)}];   // ground centre, relative to the camera focus (metres)`,
+      "      const key = Object.getOwnPropertySymbols(el).find(k => /^\\$?scene$/.test(k.description || ''));",
+      '      const sc = key && el[key];',
+      '      if (!sc || typeof sc.updateTarget !== "function") return;',
+      '      const orig = sc.updateTarget.bind(sc);',
+      '      sc.updateTarget = d => {',
+      '        const r = orig(d), g = sc.groundedSkybox;',
+      '        if (g) {',
+      '          const a = sc.rotation.y, c = Math.cos(a), s = Math.sin(a), t = sc.target.position;',
+      '          const x = -t.x + W[0] * c - W[1] * s, z = -t.z + W[0] * s + W[1] * c;',
+      '          if (g.position.x !== x || g.position.z !== z) { g.position.set(x, g.position.y, z); sc.queueRender(); }',
+      '        }',
+      '        return r;',
+      '      };',
+      "      el.addEventListener('load', () => sc.updateTarget(0));",
+      '    });'].join('\n') + '\n  ' + E;
     const dofText = window.fx?.dofScript?.(); if (dofText) text += dofText;
     return text;
   }
