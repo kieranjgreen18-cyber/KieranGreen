@@ -806,6 +806,7 @@ model-viewer::part(default-progress-bar) {
       <button class="icon-btn" id="darkmode-btn" title="Toggle dark UI"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg></button>
       <button class="icon-btn" id="qr-btn" title="QR code for this model"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect width="5" height="5" x="3" y="3" rx="1"/><rect width="5" height="5" x="16" y="3" rx="1"/><rect width="5" height="5" x="3" y="16" rx="1"/><path d="M21 16h-3a2 2 0 0 0-2 2v3M21 21v.01M12 7v3a2 2 0 0 1-2 2H7M3 12h.01M12 3h.01M12 16v.01M16 12h1M21 12v.01M12 21v-1"/></svg></button>
       <button class="icon-btn" id="open-btn" title="Upload model"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></svg></button>
+      <button class="icon-btn" id="dl-btn" title="Download" aria-haspopup="menu" aria-expanded="false"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12M7 11l5 5 5-5M4 20h16"/></svg></button>
     </div>
   </div>
 </div>
@@ -1563,7 +1564,7 @@ initPreload();
  <span class="paint-label cp-h" title="Slides the view along the screen's own axes (sideways, up/down, in/out), like a camera truck. Springs back to 0 on release. Right-drag or Shift-drag on the model does the same.">Pan (relative to the view)</span><span class="paint-label">Pan left / right</span><input type="range" id="pn-x" min="-1" max="1" step="0.001" value="0"><span class="paint-label">Pan down / up</span><input type="range" id="pn-y" min="-1" max="1" step="0.001" value="0"><span class="paint-label">Move in / out</span><input type="range" id="pn-z" min="-1" max="1" step="0.001" value="0">
  <span class="paint-label cp-h" title="The exact point the camera looks at and orbits, in the model's world axes. Pan above moves it along the screen's axes instead.">Look-at point (world axes)</span><span class="paint-label">Look-at X</span><input type="range" id="c-x" min="-10" max="10" step="0.01"><span class="paint-label">Look-at height</span><input type="range" id="c-y" min="0" max="1" step="0.01"><span class="paint-label">Look-at Z</span><input type="range" id="c-z" min="-10" max="10" step="0.01">
  <span class="paint-label cp-h">Car</span><span class="paint-label">Car X</span><input type="range" id="k-x" min="-10" max="10" step="0.01"><span class="paint-label">Car Z</span><input type="range" id="k-z" min="-10" max="10" step="0.01"><span class="paint-label">Car rotation</span><input type="range" id="c-turn" min="-180" max="180" step="1">
- <div class="row"><button class="icon-btn chip" id="cam-save" title="Save the live preset below as a text file">Save .txt</button><button class="icon-btn chip" id="cam-load" title="Load a preset saved with Save .txt">Load .txt</button><input type="file" id="cam-load-input" accept=".txt,text/plain" hidden></div>
+ <div class="row"><button class="icon-btn chip" id="cam-load" title="Load a preset text file saved from the Download menu">Load .txt</button><input type="file" id="cam-load-input" accept=".txt,text/plain" hidden></div>
  <div class="row" style="margin-top:var(--s-1)"><button class="icon-btn chip" id="cam-face" title="Move the camera focus onto the car. The car stays where it is.">Snap camera to car</button><button class="icon-btn chip" id="cam-car" title="Move the car onto the camera focus. The camera stays where it is.">Snap car to camera</button></div>
  <div class="row" style="margin-top:var(--s-1)"><button class="icon-btn chip" id="cam-grid" title="Draws a fixed floor grid. It stays put when the camera pans, and the car slides across it when you move the car, so you can see which one moved.">World grid</button></div>
  <p id="cam-msg" class="mx-hint" role="status"></p><textarea id="cam-out" readonly aria-label="Live preset"></textarea>
@@ -2003,14 +2004,14 @@ function refit() {
     try { importText(await f.text()); say('Loaded ' + f.name + '. Lighting images are not part of a .txt; use a bundle for those.'); }
     catch (err) { say(err.message); }
   };
-  $('cam-save').onclick = () => {
-    if (!rig.ready) return say('Load a model first.');
+  window.saveViewerCode = () => {
+    if (!rig.ready) { say('Load a model first.'); return 'Load a model first.'; }
     const link = Object.assign(document.createElement('a'), {
       href: URL.createObjectURL(new Blob([codeText() + '\n'], { type: 'text/plain;charset=utf-8' })),
       download: (rig.entry?.name || 'viewer').replace(/[\\/:*?"<>|]/g, '_') + '-preset.txt' });
     document.body.append(link); link.click(); link.remove();
     setTimeout(() => URL.revokeObjectURL(link.href), 4000);
-    say('Saved ' + link.download);
+    const done = 'Saved ' + link.download; say(done); return done;
   };
   $('cam-btn').onclick = () => {
     const open = panel.classList.toggle('open');
@@ -2417,21 +2418,21 @@ function decal(p){ // backing colour + image in UV space (+ glow mask)
   if(p.img)for(const o of[x,y]){o.save();o.translate(512+p.dX*512,512+p.dY*512);o.rotate(p.dRot*Math.PI/180);const w=1024*p.dScale,h=w*p.img.height/p.img.width;o.drawImage(p.img,-w/2,-h/2,w,h);o.restore()}
   return[c,e];
 }
-const tx=(c,srgb)=>{const t=new TEX(c);t.flipY=false;t.wrapS=t.wrapT=1000;t.anisotropy=8;if(srgb)t.colorSpace='srgb';t.needsUpdate=true;return t};
+const tx=(c,srgb,T=TEX)=>{const t=new T(c);t.flipY=false;t.wrapS=t.wrapT=1000;t.anisotropy=8;if(srgb)t.colorSpace='srgb';t.needsUpdate=true;return t};
 
 /* ── material builder (single source of truth; export reads these three materials) ── */
-function mk(k,p,uv){
-  const m=new PHYS(); m.side=2; m.name=P[k].n; m.color.setRGB(...lin(p.color));
+function mk(k,p,uv,PH=PHYS,T=TEX){
+  const m=new PH(); m.side=2; m.name=P[k].n; m.color.setRGB(...lin(p.color));
   m.metalness=p.metal||0; m.roughness=p.rough??.5; m.clearcoat=p.coat||0; m.clearcoatRoughness=p.coatRough??.03; m.ior=p.ior||1.5; m.specularIntensity=p.spec??1;
   if(p.sheen){m.sheen=1;m.sheenColor.setRGB(p.sheen*.3,p.sheen*.3,p.sheen*.3);m.sheenRoughness=.6}
   if(p.trans)m.transmission=p.trans;
   if(k=='paint'){
-    if(uv){const F=flake(),a=tx(bake(p),1),b=tx(F.mc),c=tx(F.nc),r=1/p.flakeSize;
+    if(uv){const F=flake(),a=tx(bake(p),1,T),b=tx(F.mc,0,T),c=tx(F.nc,0,T),r=1/p.flakeSize;
       m.color.setRGB(1,1,1);m.map=a;m.metalnessMap=m.roughnessMap=b;m.normalMap=c;m.metalness=p.flakeAmt;m.roughness=p.rough;m.normalScale.set(p.sparkle,p.sparkle);
       [a,b,c].forEach(t=>t.repeat.set(r,r));
     }else{m.color.setRGB(...lin(p.flake||p.color));m.metalness=.45*p.flakeAmt;m.roughness=.4*p.rough}
   }
-  if(k=='decal'&&uv){const[a,e]=decal(p);m.color.setRGB(1,1,1);m.map=tx(a,1);if(p.glow>0){m.emissiveMap=tx(e,1);m.emissive.setRGB(1,1,1);m.emissiveIntensity=p.glow}}
+  if(k=='decal'&&uv){const[a,e]=decal(p);m.color.setRGB(1,1,1);m.map=tx(a,1,T);if(p.glow>0){m.emissiveMap=tx(e,1,T);m.emissive.setRGB(1,1,1);m.emissiveIntensity=p.glow}}
   return m;
 }
 const variant=(mat,uv)=>mat.v[+uv]||(mat.v[+uv]=mk(mat.k,mat.p,uv));
@@ -2500,19 +2501,20 @@ function rejoin(i){
   h.els.push(i);h.els.sort((a,b)=>a-b);e.g=h.id;put(e,h);
 }
 function revert(g){if(g.mat)dispose(g.mat);g.mat=null;els(g).forEach(e=>put(e,g))}
-function paint(id,k){const g=grp(id);if(!g)return;if(g.mat)dispose(g.mat);g.mat={k:P[k].base||k,p:{...P[k].d,color:P[k].c},v:{}};sel=id;refresh(g);draw()}
+function paint(id,k){const g=grp(id);if(!g)return;if(draft){draft=null;pvDestroy()}if(g.mat)dispose(g.mat);g.mat={k:P[k].base||k,p:{...P[k].d,color:P[k].c},v:{}};sel=id;refresh(g);draw()}
 
 /* ── UI ── */
 const rowC=(l,k,v)=>`<label class="mx-r"><span>${l}</span><input type="color" data-p="${k}" value="${v}"></label>`;
 const rowS=(k,v)=>{const s=S[k];return`<label class="mx-r"><span>${s[0]}</span><input type="range" data-p="${k}" min="${s[1]}" max="${s[2]}" step="${s[3]}" value="${v}"><output>${(+v).toFixed(2)}</output></label>`};
 function draw(){
-  const en=ent(); if(!en)return; const st=tray.scrollTop; let h='<div class="mx-body">';
+  closeMenu();const en=ent(); if(!en)return; const st=tray.scrollTop; let h='<div class="mx-body">';
   if(en.err) h+=`<p class="mx-hint">${esc(en.err)}</p>`;
   else if(!en.groups) h+='<p class="mx-hint">Analysing materials…</p>';
   else{
-    h+=`<div class="paint-group"><span class="paint-label">Materials</span><div class="mx-lib">${Object.keys(P).map(k=>`<button class="mx-chip" data-chip="${k}" title="${P[k].n}"><i style="background:${chipBg(k)}"></i><span>${esc(P[k].n)}</span>${mine[k]?`<u data-delp="${k}" title="Delete preset">×</u>`:''}</button>`).join('')}</div><p class="mx-hint">Drag onto a layer or straight onto the model. Tap to apply to the selected layer.</p></div>`;
+    h+=`<div class="paint-group"><span class="paint-label">Materials</span><div class="mx-lib">${Object.keys(P).map(k=>`<button class="mx-chip" data-chip="${k}" title="${P[k].n}"><i style="background:${chipBg(k)}"></i><span>${esc(P[k].n)}</span>${mine[k]?`<u data-delp="${k}" title="Delete preset">×</u>`:''}</button>`).join('')}</div><p class="mx-hint">Drag onto a layer or straight onto the model. Tap for more options.</p></div>`;
     const s=sel&&grp(sel);
-    if(s){
+    if(draft)h+=draftHtml();
+    else if(s){
       h+=`<div class="paint-group"><span class="paint-label">${esc(s.name.replace(/_/g,' '))}${s.mat?' · '+P[s.mat.k].n:''}</span>`;
       if(!s.mat)h+='<p class="mx-hint">'+LOCK+' Imported material, read only. Drop a material on this layer to edit it.</p>';
       else{
@@ -2531,11 +2533,13 @@ function draw(){
       if(g.open)h+='<div class="mx-el">'+g.els.map(i=>{const e=en.els[i],hm=grp(e.home);return`<div class="mx-e" data-hl="e${i}"><span title="${esc(e.name)}">${esc(e.name)}</span>${e.uv?'':'<small title="No UVs: flake and decals need UVs">no UV</small>'}${e.home!==e.g&&hm?`<button data-act="back" data-id="${i}" title="Return to ${esc(hm.name)}">↩</button>`:''}${g.els.length>1?`<button data-act="out" data-id="${i}" title="Remove from group">×</button>`:''}<button data-act="rve" data-id="${i}" title="Revert element to imported">⟲</button></div>`}).join('')+'</div>';
     }
     h+='</div>';
-    h+='<button data-act="export" class="mx-btn mx-ex">Export GLB with materials</button><button data-act="bundle" class="mx-btn">Export bundle (.zip)</button>';
   }
-  tray.innerHTML=h+'</div>';tray.scrollTop=st;
+  tray.innerHTML=h+'</div>';tray.scrollTop=st;pvMount();
 }
-window.cmf={ent,P,chipBg,apply(m,quiet){const g=ent()?.groups?.find(g=>g.name===m.g);if(!g)return;if(g.mat)dispose(g.mat);g.mat={k:m.k,p:{...m.p},v:{}};refresh(g);if(!quiet)draw()}};
+window.cmf={ent,P,chipBg,ready:()=>{const e=ent();return !!(e?.groups&&e.glb&&e.raw)},
+  exportGLB(btn){pvDestroy();return Promise.resolve(exportGLB(btn)).finally(()=>{if(draft)draw()})},
+  saveBundle(){pvDestroy();return saveBundle(ent()).finally(()=>{if(draft)draw()})},
+  apply(m,quiet){const g=ent()?.groups?.find(g=>g.name===m.g);if(!g)return;if(g.mat)dispose(g.mat);g.mat={k:m.k,p:{...m.p},v:{}};refresh(g);if(!quiet)draw()}};
 window.renderPaintTray=draw; tray.classList.add('mx');
 
 let hv=null;
@@ -2544,7 +2548,7 @@ tray.addEventListener('pointerover',e=>{if(drag)return;const v=e.target.closest(
 tray.addEventListener('pointerleave',()=>{hv=null;if(!drag)hl(null)});
 tray.addEventListener('click',e=>{
   const en=ent(),b=e.target.closest('[data-act]'),id=b&&+b.dataset.id,a=b?.dataset.act;
-  if(!b){const r=e.target.closest('.mx-g');if(r){sel=+r.dataset.g;draw();tray.scrollTop=0}return}
+  if(!b){const r=e.target.closest('.mx-g');if(r){sel=+r.dataset.g;if(draft){draft=null;pvDestroy()}draw();tray.scrollTop=0}return}
   if(a=='open'){const g=grp(id);g.open=!g.open}
   else if(a=='rv')revert(grp(id));
   else if(a=='out'){detach(id)}
@@ -2552,15 +2556,27 @@ tray.addEventListener('click',e=>{
   else if(a=='rve'){const g=grp(en.els[id].g);g.els.length>1?detach(id,true):revert(g)}
   else if(a=='all'){en.groups.forEach(g=>g.mat&&dispose(g.mat));build(en);en.els.forEach(e=>{e.mesh.material=e.orig});sel=null;q()}
   else if(a=='savep'){const m=grp(sel).mat,n=prompt('Preset name');if(!n)return;const{img,...p}=m.p,key='u'+Date.now();P[key]=mine[key]={n,base:m.k,c:p.color,d:p,k:P[m.k].k};store();draw();return}
+  else if(a=='dclose'){closeDraft();return}
+  else if(a=='dsave'){saveDraft(false);return}
+  else if(a=='dnew'){saveDraft(true);return}
+  else if(a=='dplace'){openLayerMenu(b,placeDraft);return}
   else if(a=='img'){$img().click();return}
-  else if(a=='export'){exportGLB(b);return}
-  else if(a=='bundle'){const t=b.textContent;b.textContent='Packing…';saveBundle(en).catch(x=>alert('Bundle failed: '+x.message)).finally(()=>b.textContent=t);return}
   q();draw();
 });
 const $img=()=>document.getElementById('mx-img');
 let rq=0;
 tray.addEventListener('input',e=>{
-  const el=e.target,k=el.dataset.p,g=sel&&grp(sel); if(!k||!g?.mat)return;
+  const el=e.target;
+  if(el.closest?.('.mx-draft')){   // standalone editor: write to the draft, never to a layer
+    if(!draft)return;
+    if(el.dataset.name!=null){draft.n=el.value;return}
+    const dk=el.dataset.p;if(!dk)return;
+    draft.p[dk]=el.type=='color'?el.value:+el.value;
+    if(el.nextElementSibling?.tagName=='OUTPUT')el.nextElementSibling.textContent=(+el.value).toFixed(2);
+    const pv=tray.querySelector('.mx-pv');if(pv&&!PV)pv.style.background=chipBg(draft.k,draft.p.color);
+    pvUpdate();return;
+  }
+  const k=el.dataset.p,g=sel&&grp(sel); if(!k||!g?.mat)return;
   g.mat.p[k]=el.type=='color'?el.value:+el.value;
   if(el.nextElementSibling?.tagName=='OUTPUT')el.nextElementSibling.textContent=(+el.value).toFixed(2);
   if(k=='color'||k=='flake'){tray.querySelector(`.mx-g[data-g="${g.id}"] .sw`).style.background=g.mat.p.color}
@@ -2581,6 +2597,120 @@ function pick(x,y){
   }
   return null;
 }
+/* ── tap a material: small menu ── */
+var menu=null;
+function closeMenu(){menu?.remove();menu=null}
+function delPreset(k){if(confirm('Delete preset “'+P[k].n+'”?')){delete mine[k];delete P[k];if(draft?.key===k)draft=null;store();if(!draft)pvDestroy();draw()}}
+function popMenu(anchor){
+  closeMenu();
+  const m=document.createElement('div');m.className='mx-menu';m.setAttribute('role','menu');
+  const item=(t,fn,o={})=>{const b=document.createElement('button');b.type='button';b.textContent=t;b.setAttribute('role','menuitem');
+    if(o.off){b.disabled=true;b.title=o.tip}
+    if(o.sw){const i=document.createElement('i');i.style.background=o.sw;b.prepend(i)}
+    b.onclick=fn;return b};
+  const fit=()=>{const r=anchor.getBoundingClientRect(),w=m.offsetWidth,h=m.offsetHeight;
+    m.style.left=Math.max(8,Math.min(r.left,innerWidth-w-8))+'px';
+    m.style.top=(r.bottom+4+h>innerHeight?Math.max(8,r.top-h-4):r.bottom+4)+'px';
+    m.querySelector('button:not(:disabled)')?.focus({preventScroll:true})};
+  document.body.append(m);menu=m;return{m,item,fit};
+}
+const layerItems=(item,pickFn)=>ent().groups.map(g=>item(g.name.replace(/_/g,' '),()=>{closeMenu();pickFn(g)},{sw:g.mat?g.mat.p.color:g.c}));
+function openLayerMenu(anchor,pickFn){if(!ent()?.groups?.length)return;const{m,item,fit}=popMenu(anchor);m.replaceChildren(...layerItems(item,pickFn));fit()}
+function openMenu(chip,k){
+  const own=!!mine[k],{m,item,fit}=popMenu(chip);
+  const main=()=>{m.replaceChildren(
+    item(own?'Edit…':'Duplicate and edit…',()=>{closeMenu();openDraft(k)}),
+    item('Place on layer ▸',layers,{off:!ent()?.groups?.length,tip:'No layers yet'}),
+    ...(own?[item('Delete preset',()=>{closeMenu();delPreset(k)})]:[]));fit()};
+  const layers=()=>{m.replaceChildren(item('‹ Place on layer',main),...layerItems(item,g=>paint(g.id,k)));fit()};
+  main();
+}
+// put the draft, as it is right now, on a layer
+function placeDraft(g){
+  if(!draft)return;
+  if(g.mat)dispose(g.mat);
+  const{img,...p}=draft.p;g.mat={k:draft.k,p:{...p},v:{}};sel=g.id;
+  draft=null;pvDestroy();refresh(g);draw();
+}
+
+/* ── standalone material editor: edit a material without putting it on a layer ── */
+var draft=null;   // {key: user preset being edited or null, n: name, k: base material, p: parameters}
+function openDraft(k){
+  const d=P[k],own=!!mine[k];
+  draft={key:own?k:null,n:own?d.n:d.n+' copy',k:d.base||k,p:{...d.d,color:d.c}};
+  draw();tray.scrollTop=0;
+}
+function closeDraft(){draft=null;pvDestroy();draw()}
+function saveDraft(asNew){
+  if(!draft)return;
+  const{img,...p}=draft.p,n=(draft.n||'').trim()||'Untitled material',b=draft.k;
+  if(draft.key&&!asNew&&mine[draft.key])Object.assign(mine[draft.key],{n,c:p.color,d:p});   // P[key] is the same object
+  else{const key='u'+Date.now();P[key]=mine[key]={n,base:b,c:p.color,d:p,k:[...(P[b].k||[])]}}
+  store();closeDraft();
+}
+function draftHtml(){
+  const own=!!draft.key,p=draft.p,k=draft.k;
+  let h=`<div class="paint-group mx-draft"><span class="paint-label">${own?'Edit preset':'New preset'} · ${esc(P[k].n)}<button data-act="dclose" class="mx-all" title="Close the editor">Close</button></span>`;
+  h+=`<div class="mx-dtop"><div class="mx-pv" style="background:${chipBg(k,p.color)}"></div><div class="mx-dside"><input class="mx-name" data-name value="${esc(draft.n)}" maxlength="40" aria-label="Preset name" spellcheck="false"><div class="mx-dbtns"><button data-act="dsave" class="mx-btn">${own?'Save changes':'Save preset'}</button>${own?'<button data-act="dnew" class="mx-btn">Save as new</button>':''}<button data-act="dplace" class="mx-btn">Place on layer ▸</button></div></div></div>`;
+  h+='<p class="mx-note"><i></i>Not on a layer yet. Preview only.</p>';
+  h+=k=='paint'?rowC('Paint colour','color',p.color)+rowC('Flake colour','flake',p.flake||p.color):rowC('Colour','color',p.color);
+  h+=P[k].k.map(x=>rowS(x,p[x]??P[k].d[x]??0)).join('');
+  return h+'</div>';
+}
+
+/* ── preview sphere: its own small WebGL context, alive only while the editor is open ──
+   It never touches the model, the viewer's scene or the layer data, and it is shut down before any export. */
+var PV=null,pvTok=0,pvRaf=0;
+async function pvInit(){
+  if(PV||!draft)return;
+  const tok=++pvTok;
+  try{
+    await boot();const T=await import('three');if(tok!==pvTok||!draft)return;
+    const cvs=document.createElement('canvas'),r=new T.WebGLRenderer({canvas:cvs,antialias:true,alpha:true});
+    r.setPixelRatio(Math.min(2,devicePixelRatio||1));r.setSize(104,104);r.toneMapping=T.NeutralToneMapping;
+    // a small studio: grey room, one big softbox, a cool fill and a rim strip, baked to an environment map
+    const es=new T.Scene(),panel=(w,h,pos,rgb)=>{const m=new T.MeshBasicMaterial({side:T.DoubleSide});m.color.setRGB(...rgb);
+      const o=new T.Mesh(new T.PlaneGeometry(w,h),m);o.position.set(...pos);o.lookAt(0,0,0);es.add(o)};
+    es.add(new T.Mesh(new T.SphereGeometry(12,32,16),new T.MeshBasicMaterial({color:0x5b6368,side:T.BackSide})));
+    panel(7,5,[-5,6,6],[14,14,14]);panel(3,7,[8,1,3],[3,3.4,4.2]);panel(9,1.2,[0,8,-6],[8,8,8]);panel(6,2,[0,-6,5],[1.2,1.2,1.2]);
+    const pm=new T.PMREMGenerator(r),env=pm.fromScene(es,.04).texture;pm.dispose();
+    es.traverse(o=>{o.geometry?.dispose();o.material?.dispose()});
+    const bc=document.createElement('canvas');bc.width=bc.height=128;const x=bc.getContext('2d');
+    for(let i=0;i<8;i++)for(let j=0;j<8;j++){x.fillStyle=(i+j)%2?'#aeb4b7':'#c3c8ca';x.fillRect(i*16,j*16,16,16)}
+    const bg=new T.CanvasTexture(bc);bg.colorSpace=T.SRGBColorSpace;
+    const scene=new T.Scene();scene.environment=env;scene.background=bg;
+    const cam=new T.PerspectiveCamera(28,1,.1,50);cam.position.set(0,0,4.2);
+    const mesh=new T.Mesh(new T.SphereGeometry(1,64,40),new T.MeshBasicMaterial());mesh.rotation.x=-.9;scene.add(mesh);
+    PV={T,r,cvs,scene,cam,mesh,env,bg};pvMount();pvDraw();
+  }catch(err){console.warn('[preview]',err)}
+}
+function pvMount(){
+  const slot=tray.querySelector('.mx-pv');
+  if(!draft||!slot){if(!draft)pvDestroy();return}
+  if(PV){slot.append(PV.cvs);pvRender()}
+  else if(tray.classList.contains('open'))pvInit();
+}
+const pvRender=()=>{if(PV)PV.r.render(PV.scene,PV.cam)};
+function pvDraw(){
+  if(!PV||!draft)return;
+  const T=PV.T,old=PV.mesh.material,m=mk(draft.k,draft.p,true,T.MeshPhysicalMaterial,T.Texture);
+  if(draft.k=='paint')[m.map,m.normalMap,m.metalnessMap].forEach(t=>t?.repeat.multiplyScalar(.25));   // zoom in: close-up of the flake
+  PV.mesh.material=m;
+  [old.map,old.normalMap,old.metalnessMap,old.emissiveMap].forEach(t=>t?.dispose());old.dispose();
+  pvRender();
+}
+const pvUpdate=()=>{if(!pvRaf)pvRaf=requestAnimationFrame(()=>{pvRaf=0;pvDraw()})};
+function pvDestroy(){
+  pvTok++;cancelAnimationFrame(pvRaf);pvRaf=0;if(!PV)return;
+  const{r,env,bg,mesh,cvs}=PV,m=mesh.material;
+  [m.map,m.normalMap,m.metalnessMap,m.emissiveMap].forEach(t=>t?.dispose());m.dispose();mesh.geometry.dispose();env.dispose();bg.dispose();
+  r.dispose();r.forceContextLoss();cvs.remove();PV=null;
+}
+new MutationObserver(()=>{if(!tray.classList.contains('open'))pvDestroy();else if(draft)pvMount()}).observe(tray,{attributes:true,attributeFilter:['class']});
+document.addEventListener('pointerdown',e=>{if(menu&&!menu.contains(e.target))closeMenu()},true);
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeMenu()});
+tray.addEventListener('scroll',closeMenu);
+tray.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.dataset?.name!=null){e.preventDefault();saveDraft(false)}});
 tray.addEventListener('pointerdown',e=>{
   const c=e.target.closest('[data-chip]'); if(!c||e.button||!ent()?.groups)return; e.preventDefault();
   const k=c.dataset.chip,x0=e.clientX,y0=e.clientY,gh=document.createElement('div'); let moved=0,cur=null;
@@ -2592,7 +2722,7 @@ tray.addEventListener('pointerdown',e=>{
   };
   const up=ev=>{
     removeEventListener('pointermove',mv_);removeEventListener('pointerup',up);removeEventListener('pointercancel',up);
-    gh.remove();drag=0;mark(null);const g=moved?cur:sel; if(g!=null&&ev.type=='pointerup')paint(g,k);
+    gh.remove();drag=0;mark(null);if(ev.type!='pointerup')return;if(moved){if(cur!=null)paint(cur,k)}else openMenu(c,k);
   };
   addEventListener('pointermove',mv_);addEventListener('pointerup',up);addEventListener('pointercancel',up);mv_(e);
 });
@@ -2685,6 +2815,14 @@ window.loadFile=file=>{
 };
 function applyPreset(en){
   const p=en.preset;if(!p)return;if(p.pal&&!en.pal)en.pal=p.pal;
+  if(p.presets&&typeof p.presets=='object'){                // material presets saved in the bundle join this browser's list
+    let add=0;
+    for(const[key,v]of Object.entries(p.presets)){
+      if(mine[key]||P[key]||!v||!v.n||!P[v.base]||!P[v.base].k)continue;
+      P[key]=mine[key]={n:String(v.n),base:v.base,c:v.c,d:{...v.d},k:Array.isArray(v.k)?v.k:[...P[v.base].k]};add=1;
+    }
+    if(add){store();if(tray.classList.contains('open'))draw()}
+  }
   if(p.light&&p.light!=='custom'){const b=$e('light-'+p.light);if(b&&!b.classList.contains('active'))b.click()}
   if(p.exposure)mv.setAttribute('exposure',p.exposure);if(p.shadowIntensity)mv.setAttribute('shadow-intensity',p.shadowIntensity);
   if(p.shadowSoftness)mv.setAttribute('shadow-softness',p.shadowSoftness);
@@ -2734,7 +2872,7 @@ async function saveBundle(en){
     layerList.push(e);layers[g.name]={k:e.k,p:e.p};      // "layers" is kept so older copies of the viewer can still read the bundle
   }
   const light=['light-studio','light-white','light-dramatic','light-custom'].find(on);
-  z['preset.json']=new TextEncoder().encode(JSON.stringify({pal:en.pal,version:3,rig:rs,camera:rs&&{orbit:rs.cam.orbit,target:`${rs.cam.target.x}m ${rs.cam.target.y}m ${rs.cam.target.z}m`,fov:rs.cam.fov},
+  z['preset.json']=new TextEncoder().encode(JSON.stringify({pal:en.pal,presets:mine,version:3,rig:rs,camera:rs&&{orbit:rs.cam.orbit,target:`${rs.cam.target.x}m ${rs.cam.target.y}m ${rs.cam.target.z}m`,fov:rs.cam.fov},
     exposure:mv.getAttribute('exposure'),shadowIntensity:mv.getAttribute('shadow-intensity'),shadowSoftness:mv.getAttribute('shadow-softness'),tone:mv.getAttribute('tone-mapping'),
     light:light&&light.slice(6),studio:window.studioHex,hdri:{backdrop:on('hdri-bg'),ground:on('hdri-ground')},effects:window.fx?.get(),layerList,layers},null,1));
   dl(new Blob([fflate.zipSync(z)],{type:'application/zip'}),n+'-bundle.zip');
@@ -2931,6 +3069,24 @@ read();
 .pal-tools{display:flex;align-items:center;gap:4px;flex:none}
 .pal-col.off{opacity:.35;pointer-events:none}
 .pal .mx-hint{margin-top:8px}
+.mx-menu{position:fixed;z-index:80;min-width:150px;padding:4px;background:var(--ui-bg);border:1px solid var(--ui-border);border-radius:calc(var(--r)*1.5);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);box-shadow:0 4px 32px rgba(0,0,0,.18);font-family:var(--f-body);color:var(--ui-text)}
+.mx-menu button{display:block;width:100%;padding:6px 10px;background:none;border:0;color:var(--ui-text);font:11px var(--f-body);text-align:left;cursor:pointer}
+.mx-menu button:hover:not(:disabled),.mx-menu button:focus-visible{background:rgba(128,128,128,.14);outline:0}
+.mx-menu button:disabled{opacity:.35;cursor:default}
+.mx-menu{max-height:260px;overflow:auto}
+.mx-menu button i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:8px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.25);vertical-align:-1px}
+.mx-dtop{display:flex;gap:12px;align-items:flex-start;margin-bottom:8px}
+.mx-pv{width:104px;height:104px;border-radius:var(--r);flex:none;overflow:hidden;box-shadow:inset 0 0 0 1px var(--ui-border)}
+.mx-pv canvas{display:block;width:104px;height:104px}
+.mx-dside{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px}
+.mx-name{width:100%;box-sizing:border-box;padding:6px 8px;background:transparent;border:1px solid var(--ui-border);border-radius:var(--r);color:var(--ui-text);font:11px var(--f-body)}
+.mx-name:focus{outline:0;border-color:var(--c-accent)}
+.mx-note{display:flex;align-items:center;gap:8px;margin:0 0 8px;padding:6px 8px;border:1px dashed var(--ui-micro);border-radius:var(--r);font-size:10px;line-height:1.3;color:var(--ui-muted)}
+.mx-note i{width:10px;height:10px;border-radius:50%;border:1.5px dashed currentColor;flex:none;box-sizing:border-box}
+.pal.shut{margin-bottom:6px}
+.mx-dbtns{display:flex;flex-direction:column;gap:6px}
+.mx-dbtns .mx-btn{margin-top:0}
+body.ui-hidden .mx-menu{display:none}
 @supports (corner-shape:squircle){.pal-sw{corner-shape:round}}
 #pal-panel{position:fixed;left:16px;top:72px;width:252px;max-width:calc(100vw - 32px);max-height:calc(100vh - 160px);overflow:auto;z-index:60;padding:12px;background:var(--ui-bg);border:1px solid var(--ui-border);border-radius:calc(var(--r)*2);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);box-shadow:0 4px 32px rgba(0,0,0,.12);color:var(--ui-text);font-family:var(--f-body);cursor:move;touch-action:none}
 #pal-panel::before{content:"";display:block;width:36px;height:4px;border-radius:2px;margin:0 auto 10px;background:var(--ui-muted);opacity:.5}
@@ -2956,7 +3112,7 @@ new MutationObserver(scan).observe(document.body,{childList:true,subtree:true});
 // CMF palettes: two palettes, each bound to ONE layer. Clicking a swatch repaints that layer straight away.
 const box=el('div','paint-group pal'),home=$('pal-panel'),tray=$('paint-tray');
 const POP='<path d="M14 4h6v6M20 4l-8 8M10 6H5v13h13v-5"/>',DOCK='<path d="M4 14h6v6M3 21l7-7M20 10h-6V4M21 3l-7 7"/>';
-let out=false,arm=null,cur=null,openList=null,lastEnt=null;
+let out=false,shut=true,arm=null,cur=null,openList=null,lastEnt=null;
 const cmfEnt=()=>window.cmf?.ent();
 const hexOf=m=>String(m.p.color).toLowerCase();
 const isOn=(m,g)=>!!(m&&g?.mat&&g.mat.k===m.k&&String(g.mat.p.color).toLowerCase()===hexOf(m));
@@ -2988,14 +3144,18 @@ function tapSlot(r,i){
   paintLayer(p,m);render();
 }
 function render(){
-  box.replaceChildren();
+  box.replaceChildren();box.classList.toggle('shut',shut);
   const rows=pal(),en=cmfEnt();
   if(en!==lastEnt){lastEnt=en;arm=cur=openList=null}
   home.hidden=true;
   if(!rows||!en?.groups)return;
   const head=el('div','pal-head');
-  head.append(el('span','paint-label','Palettes'),out?ico(DOCK,'Dock back into Materials',()=>{out=false;place()}):ico(POP,'Pop out as a floating panel',()=>{out=true;place()}));
+  const hb=el('div','pal-tools');
+  hb.append(ico(shut?'<path d="M6 9l6 6 6-6"/>':'<path d="M6 15l6-6 6 6"/>',shut?'Expand palettes':'Collapse palettes',()=>{shut=!shut;render()}),
+    out?ico(DOCK,'Dock back into Materials',()=>{out=false;place()}):ico(POP,'Pop out as a floating panel',()=>{out=true;shut=false;place()}));
+  head.append(el('span','paint-label','Palettes'),hb);
   box.append(head);
+  if(shut){if(out)home.hidden=false;return}
   rows.forEach((p,r)=>{
     const g=en.groups.find(x=>x.name===p.g),other=rows[1-r].g,set=el('div','pal-set');
     const top=el('div','pal-top');top.append(el('span','',`Palette ${r+1}`));
@@ -3033,7 +3193,7 @@ function render(){
 }
 function place(){
   if(out)home.replaceChildren(box);
-  else{home.replaceChildren();const body=tray.querySelector('.mx-body'),first=body?.querySelector('.paint-group');first?first.after(box):body?.append(box)}
+  else{home.replaceChildren();const body=tray.querySelector('.mx-body'),first=body?.querySelector('.mx-lib')?.closest('.paint-group');first?first.before(box):body?.prepend(box)}
   render();
 }
 new MutationObserver(place).observe(tray,{childList:true});
@@ -3302,6 +3462,57 @@ body.ui-hidden :is(#panel,#paint-tray,#hdri-panel,#cam-panel,#rot-panel,#qr-tray
     if (!hidden() || e.pointerType === 'mouse') return;
     const n = performance.now(); if (n - tap < 350) set(false); tap = n;
   });
+})();
+</script>
+<style>
+#dl-menu{position:fixed;z-index:70;width:256px;padding:4px;background:var(--ui-bg);border:1px solid var(--ui-border);border-radius:calc(var(--r)*1.5);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);box-shadow:0 4px 32px rgba(0,0,0,.18);font-family:var(--f-body);color:var(--ui-text)}
+#dl-menu[hidden]{display:none}
+#dl-menu button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;padding:8px 10px;background:none;border:0;color:var(--ui-text);font:11px var(--f-body);text-align:left;cursor:pointer}
+#dl-menu button:hover:not(:disabled),#dl-menu button:focus-visible{background:rgba(128,128,128,.14);outline:0}
+#dl-menu button:disabled{opacity:.4;cursor:default}
+#dl-menu small{font-size:10px;color:var(--ui-muted)}
+#dl-menu p{margin:0;padding:4px 10px 6px;font:10px/1.4 var(--f-body);color:var(--ui-muted)}
+#dl-menu p:empty{display:none}
+body.ui-hidden #dl-menu{display:none}
+</style>
+<div id="dl-menu" role="menu" hidden></div>
+<script>
+// Download menu: every export in one place
+(() => {
+  const $ = id => document.getElementById(id), btn = $('dl-btn'), menu = $('dl-menu');
+  const rigReady = () => { try { return !!rig.ready; } catch (_) { return false; } };
+  const ITEMS = [
+    { t: 'Model-viewer code', s: 'Camera, lighting and effects as a snippet (.txt)', on: rigReady, tip: 'Load a model first', run: async () => window.saveViewerCode?.(), keep: true },
+    { t: 'Bundle', s: 'Model, lighting, materials and presets (.zip)', on: () => window.cmf?.ready(), tip: 'Materials are still being analysed', run: () => cmf.saveBundle() },
+    { t: 'GLB with materials', s: 'Model with your paints baked in (.glb)', on: () => window.cmf?.ready(), tip: 'Materials are still being analysed', run: (set, b) => cmf.exportGLB(set) }
+  ];
+  const close = () => { menu.hidden = true; btn.classList.remove('active'); btn.setAttribute('aria-expanded', 'false'); };
+  function build() {
+    const note = document.createElement('p'); note.setAttribute('role', 'status');
+    menu.replaceChildren(...ITEMS.map(it => {
+      const b = document.createElement('button'), t = document.createElement('span'), s = document.createElement('small');
+      b.type = 'button'; b.setAttribute('role', 'menuitem'); t.textContent = it.t; s.textContent = it.s; b.append(t, s);
+      if (!it.on()) { b.disabled = true; b.title = it.tip; }
+      b.onclick = async () => {
+        const set = { get textContent() { return t.textContent; }, set textContent(v) { t.textContent = v; }, set disabled(v) { b.disabled = v; } };
+        b.disabled = true; note.textContent = '';
+        try { const msg = await it.run(set, b); if (it.keep && msg && !/^Saved/.test(msg)) { note.textContent = msg; b.disabled = false; return; } }
+        catch (e) { alert(it.t + ' failed: ' + e.message); b.disabled = false; return; }
+        b.disabled = false; close();
+      };
+      return b;
+    }), note);
+  }
+  function openMenu() {
+    build(); menu.hidden = false; btn.classList.add('active'); btn.setAttribute('aria-expanded', 'true');
+    const r = btn.getBoundingClientRect(), w = menu.offsetWidth, h = menu.offsetHeight;
+    menu.style.left = Math.max(8, Math.min(r.right - w, innerWidth - w - 8)) + 'px';
+    menu.style.top = (r.top - h - 8 < 8 ? Math.min(r.bottom + 8, innerHeight - h - 8) : r.top - h - 8) + 'px';
+    menu.querySelector('button:not(:disabled)')?.focus({ preventScroll: true });
+  }
+  btn.onclick = () => menu.hidden ? openMenu() : close();
+  document.addEventListener('pointerdown', e => { if (!menu.hidden && !menu.contains(e.target) && !btn.contains(e.target)) close(); }, true);
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !menu.hidden) { close(); btn.focus(); } });
 })();
 </script>
 </body>
