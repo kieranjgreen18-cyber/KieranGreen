@@ -1604,7 +1604,8 @@ initPreload();
  <div class="paint-group" data-for="circle"><span class="paint-label">Speed (degrees per second)</span><input type="range" id="c-spd" min="0.5" max="30" step="0.5" value="3">
   <div class="row"><button class="icon-btn chip" id="cam-lock" type="button" title="Car stays still. Auto-rotate and the export orbit the camera around it instead of turning the car.">Lock car</button></div></div>
  <div class="paint-group" data-for="cinematic"><span class="paint-label">Shot length (seconds)</span><input type="range" id="rot-shot" min="3" max="20" step="0.5" value="6">
-  <span class="paint-label">Pan range (degrees)</span><input type="range" id="rot-pan" min="0" max="40" step="1" value="12">
+  <span class="paint-label">Camera speed (degrees per second)</span><input type="range" id="rot-pspd" min="0.5" max="15" step="0.5" value="2">
+  <span class="paint-label">Pan range (degrees, the furthest it drifts)</span><input type="range" id="rot-pan" min="0" max="40" step="1" value="12">
   <span class="paint-label">Between angles</span>
   <div class="row"><button class="icon-btn chip active" id="rot-cut" type="button">Cut</button><button class="icon-btn chip" id="rot-glide" type="button">Glide</button></div></div>
  <div class="paint-group"><span class="paint-label">Use on another page</span>
@@ -2090,7 +2091,8 @@ function studioAutoCamera(el, options) {
     mode: 'cinematic',          // 'cinematic' (slow pans, then a new angle) or 'circle' (steady orbit)
     speed: 6,                   // circle: degrees per second
     shot: 6,                    // cinematic: seconds spent on each angle
-    pan: 12,                    // cinematic: degrees the camera drifts during a shot
+    pan: 12,                    // cinematic: the most the camera drifts during a shot, in degrees
+    panSpeed: 0,                // cinematic: degrees per second the camera drifts (0 = spread the pan over the whole shot)
     transition: 'cut',          // cinematic: 'cut' or 'glide' to the next angle
     hold: 1200,                 // milliseconds to wait after a visitor lets go
     autoStart: true,            // start as soon as this runs
@@ -2133,7 +2135,15 @@ function studioAutoCamera(el, options) {
       run.shotAt = now;
       cut = cfg.transition !== 'glide';
     }
-    let theta = run.anchor + run.side * drift * ease((now - run.shotAt) / length);
+    const t = (now - run.shotAt) / 1000;
+    let travel;
+    if (cfg.panSpeed > 0) {                                            // steady drift at panSpeed: eases in, then eases out at the pan limit
+      const v = rad(cfg.panSpeed), R = 1, land = drift - v * R / 2;
+      travel = t < R ? v * t * t / (2 * R) : v * (t - R / 2);
+      if (drift > v * R && travel > land) { const u = Math.min(R, t - (land / v + R / 2)); travel = land + v * (u - u * u / (2 * R)); }
+      travel = Math.min(travel, drift);
+    } else travel = drift * ease(t * 1000 / length);
+    let theta = run.anchor + run.side * travel;
     if (run.from !== null && cfg.transition === 'glide') {
       const g = Math.min(1, (now - run.shotAt) / GLIDE);
       theta = run.from + (theta - run.from) * ease(g);
@@ -2172,7 +2182,7 @@ function studioAutoCamera(el, options) {
   const $ = id => document.getElementById(id), mv = $('mv'), panel = $('rot-panel'), btn = $('rotate-btn');
   const n = (x, d = 2) => +(+x).toFixed(d);
   const wide = matchMedia('(min-width:761px)');
-  const st = { style: 'circle', shot: 6, pan: 12, transition: 'cut' };
+  const st = { style: 'circle', shot: 6, pan: 12, panSpeed: 2, transition: 'cut' };
   const HINT = 'Works with any model-viewer. The settings sit in CONFIG at the top of the script.';
   const DESC = {
     circle: 'Turns the car on the spot at a steady speed. With Lock car on, the camera orbits the car instead.',
@@ -2180,7 +2190,7 @@ function studioAutoCamera(el, options) {
   };
 
   // the same function the exported script contains, driving this viewer
-  const cine = studioAutoCamera(mv, { mode: 'cinematic', autoStart: false, respectReducedMotion: false, shot: st.shot, pan: st.pan, transition: st.transition });
+  const cine = studioAutoCamera(mv, { mode: 'cinematic', autoStart: false, respectReducedMotion: false, shot: st.shot, pan: st.pan, panSpeed: st.panSpeed, transition: st.transition });
   const circleOn = () => !!(window.rig && rig.spin);
   const running = () => circleOn() || cine.running;
 
@@ -2203,7 +2213,7 @@ function studioAutoCamera(el, options) {
     $('rot-go-icon').setAttribute('d', on ? 'M6 5h4v14H6zM14 5h4v14h-4z' : 'M7 4l13 8-13 8z');
     const put = (id, v) => { const el = $(id); if (el && document.activeElement !== el && +el.value !== +v) el.value = v; };
     if (window.rig) put('c-spd', rig.speed);
-    put('rot-shot', st.shot); put('rot-pan', st.pan);
+    put('rot-shot', st.shot); put('rot-pspd', st.panSpeed); put('rot-pan', st.pan);
   }
 
   function start(style) {
@@ -2213,7 +2223,7 @@ function studioAutoCamera(el, options) {
       rig.setSpin(false);
       const frozen = $('hdri-lock');                    // a frozen camera cannot move
       if (frozen.classList.contains('active')) frozen.click();
-      cine.update({ shot: st.shot, pan: st.pan, transition: st.transition });
+      cine.update({ shot: st.shot, pan: st.pan, panSpeed: st.panSpeed, transition: st.transition });
       cine.start('cinematic');
     }
     ui();
@@ -2243,6 +2253,7 @@ function studioAutoCamera(el, options) {
   $('rot-cine').onclick = () => { st.style = 'cinematic'; running() ? start('cinematic') : ui(); };
   $('rot-go').onclick = () => running() ? stop() : start(st.style);
   $('rot-shot').addEventListener('input', e => { st.shot = +e.target.value; cine.update({ shot: st.shot }); });
+  $('rot-pspd').addEventListener('input', e => { st.panSpeed = +e.target.value; cine.update({ panSpeed: st.panSpeed }); });
   $('rot-pan').addEventListener('input', e => { st.pan = +e.target.value; cine.update({ pan: st.pan }); });
   $('rot-cut').onclick = () => { st.transition = 'cut'; cine.update({ transition: 'cut' }); ui(); };
   $('rot-glide').onclick = () => { st.transition = 'glide'; cine.update({ transition: 'glide' }); ui(); };
@@ -2266,7 +2277,8 @@ function studioAutoCamera(el, options) {
       `    selector: '${selector}',   // which model-viewers to animate (a CSS selector)`,
       `    mode: '${style}',   // 'cinematic' or 'circle'`,
       `    shot: ${n(st.shot)},   // cinematic: seconds spent on each angle`,
-      `    pan: ${n(st.pan)},   // cinematic: degrees the camera drifts during a shot`,
+      `    pan: ${n(st.pan)},   // cinematic: the most the camera drifts during a shot, in degrees`,
+      `    panSpeed: ${n(st.panSpeed)},   // cinematic: degrees per second the camera drifts (0 spreads the pan over the whole shot)`,
       `    transition: '${st.transition}',   // cinematic: 'cut' or 'glide' to the next angle`,
       `    speed: ${n(speed)},   // circle: degrees per second`,
       '    hold: 1200,   // milliseconds to wait after a visitor lets go',
@@ -2314,11 +2326,12 @@ function studioAutoCamera(el, options) {
     const cfg = (/const CONFIG = \{[\s\S]*?\n\s*\};/.exec(text) || [''])[0];
     const num = (k, d) => { const r = new RegExp('\\b' + k + ': (-?[\\d.]+)').exec(cfg); return r ? +r[1] : d; };
     const tr = /transition: '(cut|glide)'/.exec(cfg);
-    Object.assign(st, { shot: num('shot', st.shot), pan: num('pan', st.pan), transition: tr ? tr[1] : st.transition });
+    const shot = num('shot', st.shot), pan = num('pan', st.pan);   // a script saved before camera speed existed: use the speed its own pan and shot imply
+    Object.assign(st, { shot, pan, panSpeed: num('panSpeed', Math.max(0.5, n(pan / shot, 1))), transition: tr ? tr[1] : st.transition });
     start('cinematic'); cine.interrupt();
   }
 
-  window.autoRotate = { sync: ui, start, stop, exportScript: build, presetScript, importFrom, get running() { return running(); }, get style() { return st.style; } };
+  window.autoRotate = { sync: ui, start, stop, close: () => setOpen(false), exportScript: build, presetScript, importFrom, get running() { return running(); }, get style() { return st.style; } };
   $('rot-msg').textContent = HINT;
   ui();
 })();
@@ -3543,14 +3556,76 @@ body.ui-hidden #dl-menu{display:none}
   }
   function openMenu() {
     build(); menu.hidden = false; btn.classList.add('active'); btn.setAttribute('aria-expanded', 'true');
-    const r = btn.getBoundingClientRect(), w = menu.offsetWidth, h = menu.offsetHeight;
-    menu.style.left = Math.max(8, Math.min(r.right - w, innerWidth - w - 8)) + 'px';
-    menu.style.top = (r.top - h - 8 < 8 ? Math.min(r.bottom + 8, innerHeight - h - 8) : r.top - h - 8) + 'px';
+    // sits one step of the spacing scale (the smallest, --s-1) above the toolbar itself, not above the button inside it
+    const r = btn.getBoundingClientRect(), bar = (btn.closest('#panel') || btn).getBoundingClientRect(), w = menu.offsetWidth, h = menu.offsetHeight;
+    const step = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--s-1')) || 8;
+    menu.style.left = Math.max(step, Math.min(r.right - w, innerWidth - w - step)) + 'px';
+    menu.style.top = (bar.top - h - step < step ? Math.min(bar.bottom + step, innerHeight - h - step) : bar.top - h - step) + 'px';
     menu.querySelector('button:not(:disabled)')?.focus({ preventScroll: true });
   }
+  window.dlMenu = { el: menu, close, get open() { return !menu.hidden; } };
   btn.onclick = () => menu.hidden ? openMenu() : close();
   document.addEventListener('pointerdown', e => { if (!menu.hidden && !menu.contains(e.target) && !btn.contains(e.target)) close(); }, true);
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && !menu.hidden) { close(); btn.focus(); } });
+})();
+</script>
+<script>
+/* Pop-out discipline: a menu never opens on top of another.
+   Phones: one pop-up at a time. Desktop: an opening pop-up stays where it is if that spot is free,
+   otherwise it moves to the nearest free spot (one --s-2 step from its neighbours) and goes home when it closes. */
+(() => {
+  const $ = id => document.getElementById(id);
+  const wide = matchMedia('(min-width:761px)');
+  const GAP = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--s-2')) || 16;
+  const off = (id, btn) => () => { $(id).classList.remove('open'); if (btn) $(btn).classList.remove('active'); };
+  const menus = [
+    { el: $('paint-tray'), close: off('paint-tray', 'paint-btn') },
+    { el: $('hdri-panel'), close: off('hdri-panel') },
+    { el: $('cam-panel'),  close: off('cam-panel', 'cam-btn') },
+    { el: $('rot-panel'),  close: () => window.autoRotate?.close() },
+    { el: $('qr-tray'),    close: () => window.setQrOpen ? window.setQrOpen(false) : $('qr-tray').classList.remove('open') },
+    { el: $('dl-menu'),    close: () => window.dlMenu?.close(), fixed: true }   // anchored to its button, so it cannot move
+  ];
+  const isOpen = m => m.fixed ? !m.el.hidden : m.el.classList.contains('open');
+  const rect = el => {            // where the pop-up will rest (its 8px slide-in offset removed)
+    const b = el.getBoundingClientRect(); let dy = 0;
+    try { dy = new DOMMatrix(getComputedStyle(el).transform).m42; } catch (_) {}
+    return { l: b.left, t: b.top - dy, r: b.right, b: b.bottom - dy };
+  };
+  const clash = (a, b) => a.l < b.r + GAP - 1 && a.r + GAP - 1 > b.l && a.t < b.b + GAP - 1 && a.b + GAP - 1 > b.t;
+  const home = m => {             // back to its usual spot once it has closed, unless the person has dragged it since
+    const el = m.el; if (!m.auto || `${el.style.left},${el.style.top}` !== m.auto) return;
+    ['left', 'top', 'right'].forEach(p => el.style.removeProperty(p)); m.auto = null;
+  };
+
+  function settle(m) {
+    const others = menus.filter(o => o !== m && isOpen(o));
+    if (!others.length) return;
+    if (!wide.matches) { others.forEach(o => o.close()); return; }
+    const boxes = others.map(o => rect(o.el)), me = rect(m.el);
+    if (m.fixed) { others.forEach((o, i) => { if (clash(me, boxes[i])) o.close(); }); return; }
+    if (!boxes.some(b => clash(me, b))) return;
+    const w = me.r - me.l, h = me.b - me.t;
+    const xs = [innerWidth - w - GAP, ...boxes.flatMap(b => [b.l - GAP - w, b.r + GAP])].sort((a, b) => b - a);
+    const ys = [GAP, ...boxes.map(b => b.b + GAP)].sort((a, b) => a - b);
+    for (const y of ys) for (const x of xs) {
+      if (x < GAP - .5 || x + w > innerWidth - GAP + .5 || y + h > innerHeight - GAP + .5) continue;
+      const spot = { l: x, t: y, r: x + w, b: y + h };
+      if (boxes.some(b => clash(spot, b))) continue;
+      Object.assign(m.el.style, { left: x + 'px', top: y + 'px', right: 'auto' });
+      m.auto = `${m.el.style.left},${m.el.style.top}`; return;
+    }
+    others.forEach(o => o.close());   // no free spot on this screen: the one opening wins
+  }
+
+  menus.forEach(m => {
+    let was = isOpen(m);
+    new MutationObserver(() => {
+      const now = isOpen(m); if (now === was) return; was = now;
+      if (now) requestAnimationFrame(() => { if (isOpen(m)) settle(m); });   // after the pop-up has filled itself in
+      else setTimeout(() => { if (!isOpen(m)) home(m); }, 450);               // after its fade-out
+    }).observe(m.el, { attributes: true, attributeFilter: ['class', 'hidden'] });
+  });
 })();
 </script>
 </body>
