@@ -2566,6 +2566,8 @@ function draw(){
   }
   tray.innerHTML=h+'</div>';tray.scrollTop=st;pvMount();
 }
+const HEX=/^#[0-9a-f]{6}$/i;
+const cleanP=o=>{const r={};for(const[k,v]of Object.entries(o&&typeof o=='object'?o:{})){if(k=='color'||k=='flake'){if(typeof v=='string'&&HEX.test(v))r[k]=v}else if(typeof v=='number'&&isFinite(v))r[k]=v}return r};
 window.cmf={ent,P,chipBg,cleanP,ready:()=>{const e=ent();return !!(e?.groups&&e.glb&&e.raw)},
   exportGLB(btn){pvDestroy();return Promise.resolve(exportGLB(btn)).finally(()=>{if(draft)draw()})},
   saveBundle(){pvDestroy();return saveBundle(ent()).finally(()=>{if(draft)draw()})},
@@ -2847,8 +2849,6 @@ window.loadFile=file=>{
   modelList.push({src:'',originalSrc:'',name,zip:file,isObjectUrl:true,materialOverrides:{},tint:'original',originals:null,fixedUrl:null});
   panel.classList.remove('hidden');emptyState.classList.add('hidden');switchTo(modelList.length-1);
 };
-const HEX=/^#[0-9a-f]{6}$/i;
-const cleanP=o=>{const r={};for(const[k,v]of Object.entries(o&&typeof o=='object'?o:{})){if(k=='color'||k=='flake'){if(typeof v=='string'&&HEX.test(v))r[k]=v}else if(typeof v=='number'&&isFinite(v))r[k]=v}return r};
 function applyPreset(en){
   const p=en.preset;if(!p)return;
   // the Palettes panel may already have made empty palettes for this model (tray open while it loaded): those must not hide the bundle's
