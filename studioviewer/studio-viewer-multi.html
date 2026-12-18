@@ -951,6 +951,7 @@ function renderPaintTray() {
 
 // ── STUDIO COLOR ──
 function setStudioColor(hex) {
+  window.studioHex = hex;
   const viewerWrap = document.getElementById('viewer-wrap');
   viewerWrap.style.background = hex;
   document.body.style.background = hex;
@@ -966,6 +967,14 @@ function setStudioColor(hex) {
   } else {
     root.classList.remove('ui-dark');
   }
+}
+
+// set the colour AND the swatch UI (used when a preset or bundle is loaded)
+function setStudioUI(hex) {
+  setStudioColor(hex);
+  const h = hex.toLowerCase();
+  document.querySelectorAll('#studio-swatches .swatch').forEach(x => x.classList.toggle('active', x.dataset.color.toLowerCase() === h));
+  document.getElementById('studio-color-custom').value = h;
 }
 
 function isColorDark(hex) {
@@ -996,13 +1005,17 @@ function switchTo(idx) {
 
 function removeModel(index) {
   const entry = modelList[index];
+  if (!entry) return;
   if (entry.fixedUrl) URL.revokeObjectURL(entry.fixedUrl);
-  else if (entry.isObjectUrl) URL.revokeObjectURL(entry.originalSrc);
+  if (entry.unpackedUrl) URL.revokeObjectURL(entry.unpackedUrl);   // blob made from a bundle .zip
+  if (entry.isObjectUrl && entry.originalSrc) URL.revokeObjectURL(entry.originalSrc);
+  const wasActive = index === activeIndex;
   modelList.splice(index, 1);
 
   if (modelList.length === 0) {
     activeIndex = -1;
-    mv.src = '';
+    if (window.rig) rig.leaving();
+    mv.removeAttribute('src');
     badge.classList.add('hidden');
     panel.classList.add('hidden');
     switcherSection.classList.remove('visible');
@@ -1011,7 +1024,11 @@ function removeModel(index) {
     setQrOpen(false);
     return;
   }
-
+  if (!wasActive) {                       // keep showing the same model, just fix the index and the tabs
+    if (index < activeIndex) activeIndex--;
+    renderSwitcher();
+    return;
+  }
   switchTo(Math.min(index, modelList.length - 1));
 }
 
@@ -1079,31 +1096,20 @@ async function loadFile(file) {
   const ext = file.name.split('.').pop().toLowerCase();
   if (!['glb','gltf'].includes(ext)) return;
   const name = file.name.replace(/\.(glb|gltf)$/i, '');
+  if (modelList.some(m => m.name === name)) return;   // check first: a duplicate must not create (and leak) an object URL
 
-  if (ext === 'glb') {
-    const buf   = await file.arrayBuffer();
-    const blob  = new Blob([buf], { type: 'model/gltf-binary' });
-    const url   = URL.createObjectURL(blob);
-
-    if (modelList.some(m => m.name === name)) return;
-    const entry = { src: url, originalSrc: url, name, isObjectUrl: true, materialOverrides: {}, tint: 'original', originals: null, fixedUrl: null };
-    modelList.push(entry);
-    panel.classList.remove('hidden');
-    emptyState.classList.add('hidden');
-    if (!hintDone) {
-      dragHint.classList.remove('hidden');
-      setTimeout(() => { if (!hintDone) { hintDone = true; dragHint.classList.add('hidden'); } }, 4000);
-    }
-    switchTo(modelList.length - 1);
-  } else {
-    const url = URL.createObjectURL(file);
-    if (modelList.some(m => m.originalSrc === url)) return;
-    const entry = { src: url, originalSrc: url, name, isObjectUrl: true, materialOverrides: {}, tint: 'original', originals: null, fixedUrl: null };
-    modelList.push(entry);
-    panel.classList.remove('hidden');
-    emptyState.classList.add('hidden');
-    switchTo(modelList.length - 1);
+  // a File is already a Blob, so link to it directly instead of reading it into memory and copying it
+  const blob = (ext === 'glb' && file.type !== 'model/gltf-binary') ? file.slice(0, file.size, 'model/gltf-binary') : file;
+  const url  = URL.createObjectURL(blob);
+  const entry = { src: url, originalSrc: url, name, isObjectUrl: true, materialOverrides: {}, tint: 'original', originals: null, fixedUrl: null };
+  modelList.push(entry);
+  panel.classList.remove('hidden');
+  emptyState.classList.add('hidden');
+  if (!hintDone) {
+    dragHint.classList.remove('hidden');
+    setTimeout(() => { if (!hintDone) { hintDone = true; dragHint.classList.add('hidden'); } }, 4000);
   }
+  switchTo(modelList.length - 1);
 }
 
 // ── FILE INPUT HANDLERS ──
@@ -1120,11 +1126,14 @@ document.getElementById('open-btn').addEventListener('click', () => fileInputTra
 
 // ── DRAG & DROP ──
 let dragCount = 0;
+const hasFiles = e => Array.from(e.dataTransfer?.types || []).includes('Files');
 document.addEventListener('dragenter', e => {
+  if (!hasFiles(e)) return;
   e.preventDefault(); dragCount++;
   dropOverlay.classList.add('active');
 });
-document.addEventListener('dragleave', () => {
+document.addEventListener('dragleave', e => {
+  if (!hasFiles(e)) return;
   dragCount--;
   if (dragCount <= 0) { dragCount = 0; dropOverlay.classList.remove('active'); }
 });
@@ -1151,7 +1160,7 @@ document.getElementById('studio-color-custom').addEventListener('input', e => {
 
 // ── DARK/LIGHT UI TOGGLE ──
 document.getElementById('darkmode-btn').addEventListener('click', () => {
-  isDarkUI = !isDarkUI;
+  isDarkUI = !document.documentElement.classList.contains('ui-dark');
   document.documentElement.classList.toggle('ui-dark', isDarkUI);
 });
 
@@ -1221,6 +1230,8 @@ mv.addEventListener('camera-change', e => {
 // ── ON MODEL LOAD ──
 mv.addEventListener('load', async () => {
   await mv.updateComplete;
+  badge.classList.add('hidden');
+  if (modelList[activeIndex]) badge.textContent = modelList[activeIndex].name;
   mv.jumpCameraToGoal();
   refreshCurves();
   const entry = modelList[activeIndex];
@@ -1238,11 +1249,12 @@ mv.addEventListener('progress', e => {
   if (!entry) return;
   const p = e.detail?.totalProgress ?? 1;
   badge.textContent = p < 1 ? `${entry.name} · ${Math.round(p * 100)}%` : entry.name;
+  badge.classList.toggle('hidden', p >= 1);
 });
 mv.addEventListener('error', e => {
   console.warn('[studio-viewer] Model load error', modelList[activeIndex]?.src, e.detail);
   const entry = modelList[activeIndex];
-  if (entry) badge.textContent = `${entry.name} · failed to load`;
+  if (entry) { badge.textContent = `${entry.name} · failed to load`; badge.classList.remove('hidden'); }
 });
 
 // ── CURVES & LINES TOGGLE ──
@@ -1424,7 +1436,7 @@ initPreload();
   <div class="row"><button class="icon-btn" id="hdri-prev" title="Previous"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button><button class="icon-btn" id="hdri-next" title="Next"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></button><button class="icon-btn" id="hdri-add" title="Add HDRIs"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></button><button class="icon-btn" id="hdri-del" title="Remove this HDRI"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></button></div></div>
  <div class="paint-group"><span class="paint-label">Scene</span>
   <div class="row"><button class="icon-btn chip active" id="hdri-bg">Backdrop</button><button class="icon-btn chip" id="hdri-ground">Ground</button><button class="icon-btn chip" id="hdri-lock" title="Camera is frozen. Dragging turns the car on the spot.">Lock camera</button></div></div>
- <div class="paint-group"><span class="paint-label">Exposure</span><input type="range" id="hdri-exp" min="0.2" max="2.5" step="0.05" value="1"></div>
+ <div class="paint-group"><span class="paint-label">Exposure</span><input type="range" id="hdri-exp" min="0.2" max="2.5" step="0.05" value="1.1"></div>
  <div class="paint-group"><span class="paint-label">Camera height on ground</span><input type="range" id="hdri-h" min="0.5" max="6" step="0.05" value="1.1"></div>
  <div id="hdri-msg" role="status"></div>
 </div>
@@ -1518,6 +1530,7 @@ initPreload();
   $('paint-btn').addEventListener('click', () => show(false));
   $('reset-btn').addEventListener('click', () => lock(false), true);
   document.querySelectorAll('#studio-swatches .swatch').forEach(x => x.addEventListener('click', () => { set('hdri-bg', false); scene(); }));
+  $('studio-color-custom').addEventListener('input', () => { set('hdri-bg', false); scene(); });   // a custom colour must also hide the HDRI backdrop
   document.addEventListener('drop', e => add(e.dataTransfer.files));
   // stop the resolution jumping up and down mid-rotation
   customElements.whenDefined('model-viewer').then(() => { customElements.get('model-viewer').minimumRenderScale = matchMedia('(pointer:coarse)').matches ? 0.75 : 1; });
@@ -1539,11 +1552,12 @@ initPreload();
 }
 </style>
 <div id="cam-panel"><span class="paint-label">Orbit</span><input type="range" id="c-th" min="-180" max="180" step="1"><span class="paint-label">Tilt</span><input type="range" id="c-ph" min="30" max="100" step="0.5"><span class="paint-label">Distance</span><input type="range" id="c-r" min="1" max="10" step="0.1"><span class="paint-label">Lens (field of view)</span><input type="range" id="c-f" min="10" max="45" step="0.5">
- <span class="paint-label cp-h" title="The point the camera looks at and orbits. Right-drag or Shift-drag on the model also moves it.">Camera focus point</span><span class="paint-label">Focus X</span><input type="range" id="c-x" min="-10" max="10" step="0.01"><span class="paint-label">Focus height</span><input type="range" id="c-y" min="0" max="1" step="0.01"><span class="paint-label">Focus Z</span><input type="range" id="c-z" min="-10" max="10" step="0.01">
+ <span class="paint-label cp-h" title="Moves the camera itself. It keeps looking at the look-at point, so the car does not slide.">Camera position</span><span class="paint-label">Camera X</span><input type="range" id="p-x" min="-10" max="10" step="0.01"><span class="paint-label">Camera height</span><input type="range" id="p-y" min="-10" max="10" step="0.01"><span class="paint-label">Camera Z</span><input type="range" id="p-z" min="-10" max="10" step="0.01">
+ <span class="paint-label cp-h" title="The point the camera looks at and orbits. Moving it is the same as moving the car the other way. Right-drag or Shift-drag on the model also moves it.">Look-at point (pan)</span><span class="paint-label">Look-at X</span><input type="range" id="c-x" min="-10" max="10" step="0.01"><span class="paint-label">Look-at height</span><input type="range" id="c-y" min="0" max="1" step="0.01"><span class="paint-label">Look-at Z</span><input type="range" id="c-z" min="-10" max="10" step="0.01">
  <span class="paint-label cp-h">Car</span><span class="paint-label">Car X</span><input type="range" id="k-x" min="-10" max="10" step="0.01"><span class="paint-label">Car Z</span><input type="range" id="k-z" min="-10" max="10" step="0.01"><span class="paint-label">Car rotation</span><input type="range" id="c-turn" min="-180" max="180" step="1"><span class="paint-label">Spin speed (degrees per second)</span><input type="range" id="c-spd" min="0.5" max="30" step="0.5" value="3">
- <div class="row"><button class="icon-btn chip" id="cam-lock" title="Car stays still. Auto-rotate and the export orbit the camera around it instead of turning the car.">Lock car</button><button class="icon-btn chip" id="cam-save">Save .txt</button></div>
+ <div class="row"><button class="icon-btn chip" id="cam-lock" title="Car stays still. Auto-rotate and the export orbit the camera around it instead of turning the car.">Lock car</button><button class="icon-btn chip" id="cam-save" title="Save the live preset below as a text file">Save .txt</button><button class="icon-btn chip" id="cam-load" title="Load a preset saved with Save .txt">Load .txt</button><input type="file" id="cam-load-input" accept=".txt,text/plain" hidden></div>
  <div class="row" style="margin-top:var(--s-1)"><button class="icon-btn chip" id="cam-face" title="Move the camera focus onto the car. The car stays where it is.">Snap camera to car</button><button class="icon-btn chip" id="cam-car" title="Move the car onto the camera focus. The camera stays where it is.">Snap car to camera</button></div>
- <textarea id="cam-out" readonly aria-label="Live preset"></textarea>
+ <p id="cam-msg" class="mx-hint" role="status"></p><textarea id="cam-out" readonly aria-label="Live preset"></textarea>
 </div>
 <script>
 // model-viewer only recalculates its draw distance when max-camera-orbit changes,
@@ -1715,7 +1729,7 @@ function refit() {
   ['pointerup', 'pointercancel'].forEach(t => mv.addEventListener(t, () => { pan = null; }));
 
   /* ── live code block ── */
-  const asset = u => { const hit = [...$('hdri-list').options].find(x => x.value === u); return hit ? 'assets/images/' + hit.text : u; };
+  const asset = u => { const hit = [...$('hdri-list').options].find(x => x.value === u); return hit ? 'assets/images/' + encodeURI(hit.text) : u; };
   function codeText() {
     const o = mv.getCameraOrbit(), f = mv.getFieldOfView(), ph = deg(o.phi), theta = wrap(deg(o.theta)), r = o.radius;
     const yawDeg = wrap(deg(rig.yaw)), V = rig.offset(), P = rotY(rig.yaw, rig.C0);
@@ -1726,15 +1740,15 @@ function refit() {
     Object.assign(a, {
       'camera-orbit': `${n(theta)}deg ${n(ph)}deg ${n(r, 3)}m`,
       'camera-target': `${n(Te[0], 3)}m ${n(Te[1], 3)}m ${n(Te[2], 3)}m`,
-      'field-of-view': `${n(f)}deg`, 'min-field-of-view': `${n(f - 3)}deg`, 'max-field-of-view': `${n(f + 3)}deg`,
-      'min-camera-orbit': `auto ${n(ph - 6)}deg ${n(r * .8, 3)}m`, 'max-camera-orbit': `auto ${n(ph + 6)}deg ${n(r * 1.2, 3)}m`,
+      'field-of-view': `${n(f)}deg`, 'min-field-of-view': `${n(Math.max(1, f - 3))}deg`, 'max-field-of-view': `${n(f + 3)}deg`,
+      'min-camera-orbit': `auto ${n(Math.max(0, ph - 6))}deg ${n(r * .8, 3)}m`, 'max-camera-orbit': `auto ${n(Math.min(180, ph + 6))}deg ${n(r * 1.2, 3)}m`,
       'orientation': `0deg 0deg ${n(yawDeg, 3)}deg`,
       'exposure': mv.getAttribute('exposure'),
       'shadow-intensity': mv.getAttribute('shadow-intensity'),
       'shadow-softness': mv.getAttribute('shadow-softness') || '1',
       'tone-mapping': mv.getAttribute('tone-mapping')
     });
-    const colour = document.querySelector('#studio-swatches .swatch.active')?.dataset.color;
+    const colour = window.studioHex;   // also right after a custom colour, when no swatch is active
     if (!sky && colour) a.style = `background:${colour}`;
 
     // When the camera looks somewhere other than the car's centre, model-viewer's own auto-rotate would swing the car
@@ -1742,8 +1756,8 @@ function refit() {
     const apart = Math.hypot(V[0], V[2]) > 0.002;
     const nativeSpin = rig.spin && !rig.lock && !apart, carScript = rig.spin && !rig.lock && apart, camScript = rig.spin && rig.lock;
     const all = {
-      id: 'mini-viewer', src: 'assets/models/minisite.glb',
-      alt: "Interactive 3D model of Kieran Green's Mini Clubman, fully surface modeled in Rhino 3D — drag to rotate",
+      id: 'mini-viewer', src: `assets/models/${encodeURI(rig.entry?.name || 'minisite')}.glb`,
+      alt: (rig.entry?.name || 'minisite') === 'minisite' ? "Interactive 3D model of Kieran Green's Mini Clubman, fully surface modeled in Rhino 3D — drag to rotate" : `Interactive 3D model of ${String(rig.entry.name).replace(/"/g, '')} — drag to rotate`,
       'camera-controls': '', 'disable-pan': '',
       ...(nativeSpin ? { 'auto-rotate': '', 'auto-rotate-delay': '0', 'rotation-per-second': `${n(rig.speed, 2)}deg` } : {}),
       ...a,
@@ -1814,6 +1828,10 @@ function refit() {
     put('c-x', rig.T[0], C0[0] - size * 2, C0[0] + size * 2); put('c-y', rig.T[1], C0[1] - d.y * 2, C0[1] + d.y * 2); put('c-z', rig.T[2], C0[2] - size * 2, C0[2] + size * 2);
     put('k-x', rig.car.x, -size * 2, size * 2); put('k-z', rig.car.z, -size * 2, size * 2);
     put('c-turn', wrap(deg(rig.yaw))); put('c-spd', rig.speed);
+    const sP = Math.sin(o.phi), cP = Math.cos(o.phi), sT = Math.sin(o.theta), cT = Math.cos(o.theta);   // where the camera itself is
+    put('p-x', rig.T[0] + o.radius * sP * sT, C0[0] - size * 8, C0[0] + size * 8);
+    put('p-y', rig.T[1] + o.radius * cP, C0[1] - size * 8, C0[1] + size * 8);
+    put('p-z', rig.T[2] + o.radius * sP * cT, C0[2] - size * 8, C0[2] + size * 8);
     const text = codeText(); if ($('cam-out').value !== text) $('cam-out').value = text;
   };
   const syncSoon = () => setTimeout(sync, 0);
@@ -1824,20 +1842,70 @@ function refit() {
   $('c-f').oninput = e => { mv.fieldOfView = e.target.value + 'deg'; mv.jumpCameraToGoal(); };
   ['c-x', 'c-y', 'c-z'].forEach(id => $(id).oninput = () => { unlock(); rig.setFocus(+$('c-x').value, +$('c-y').value, +$('c-z').value); });
   ['k-x', 'k-z'].forEach(id => $(id).oninput = () => rig.setCar(+$('k-x').value, +$('k-z').value));
+  // Camera position: moves the camera through the scene, still looking at the look-at point (the car does not slide)
+  ['p-x', 'p-y', 'p-z'].forEach(id => $(id).oninput = () => {
+    unlock();
+    const T = rig.T, dx = +$('p-x').value - T[0], dy = +$('p-y').value - T[1], dz = +$('p-z').value - T[2], r = Math.max(1e-3, Math.hypot(dx, dy, dz));
+    mv.cameraOrbit = `${Math.atan2(dx, dz)}rad ${Math.acos(Math.max(-1, Math.min(1, dy / r)))}rad ${r}m`; mv.jumpCameraToGoal();
+  });
   $('c-turn').oninput = e => { if (rig.spin) $('rotate-btn').click(); rig.setYaw(rad(+e.target.value)); };
   $('c-spd').oninput = e => { rig.speed = +e.target.value; };
   $('cam-lock').onclick = () => rig.setLock(!rig.lock);
   $('cam-face').onclick = () => rig.focusOnCar();
   $('cam-car').onclick = () => rig.carToFocus();
+  /* ── text import: reads back what Save .txt writes ── */
+  /*IMPORT-START*/
+  function parseViewerText(text) {
+    const m = /<model-viewer\b([\s\S]*?)>\s*<\/model-viewer>/.exec(text);
+    if (!m) throw Error('No <model-viewer> block found in that file.');
+    const at = {};
+    for (const t of m[1].matchAll(/([\w-]+)(?:="([^"]*)")?/g)) at[t[1]] = t[2] ?? '';
+    const target = nums(at['camera-target'] || '');
+    if (target.length < 3) throw Error('That file has no camera-target.');
+    const spd = /const SPEED = ([-+\d.eE]+);/.exec(text);
+    const lock = /Car stays put/.test(text), turn = /Turns the car on the spot/.test(text), native = 'auto-rotate' in at;
+    return { at, target: target.slice(0, 3), yaw: nums(at.orientation || '')[2] || 0, lock, spin: lock || turn || native,
+             speed: spd ? deg(+spd[1]) : native ? (nums(at['rotation-per-second'] || '')[0] || 3) : 3 };
+  }
+  /*IMPORT-END*/
+  const say = t => { $('cam-msg').textContent = t; };
+  function importText(text) {
+    if (!rig.ready) throw Error('Load a model first.');
+    const p = parseViewerText(text), a = rad(p.yaw), P = rotY(a, rig.C0), A = p.at;
+    const V = [P[0] - p.target[0], P[1] - p.target[1], P[2] - p.target[2]];   // inverse of the export: camera-target = Rot(yaw)·C0 − offset
+    unlock();
+    rig.car = { x: 0, z: 0 }; rig.yaw = a;
+    rig.T = [rig.C0[0] - V[0], rig.C0[1] - V[1], rig.C0[2] - V[2]];
+    rig.speed = p.speed > 0 ? p.speed : 3;
+    rig.setLock(p.lock); rig.setSpin(p.spin);
+    mv.cameraOrbit = A['camera-orbit'] || 'auto auto auto'; mv.fieldOfView = A['field-of-view'] || 'auto';
+    if (A.exposure) mv.setAttribute('exposure', A.exposure);
+    if (A['shadow-intensity']) mv.setAttribute('shadow-intensity', A['shadow-intensity']);
+    if (A['shadow-softness']) mv.setAttribute('shadow-softness', A['shadow-softness']);
+    if (A['tone-mapping'] && window.setTone) window.setTone(A['tone-mapping']);
+    rig.apply(); syncSoon();
+  }
+  window.rigImportText = importText;   // handy for tests / console
+  $('cam-load').onclick = () => $('cam-load-input').click();
+  $('cam-load-input').onchange = async e => {
+    const f = e.target.files[0]; e.target.value = '';
+    if (!f) return;
+    try { importText(await f.text()); say('Loaded ' + f.name + '. Lighting images are not part of a .txt; use a bundle for those.'); }
+    catch (err) { say(err.message); }
+  };
   $('cam-save').onclick = () => {
-    sync();
-    const link = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([$('cam-out').value], { type: 'text/plain' })), download: 'viewer-preset.txt' });
-    link.click(); setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    if (!rig.ready) return say('Load a model first.');
+    const link = Object.assign(document.createElement('a'), {
+      href: URL.createObjectURL(new Blob([codeText() + '\n'], { type: 'text/plain;charset=utf-8' })),
+      download: (rig.entry?.name || 'viewer').replace(/[\\/:*?"<>|]/g, '_') + '-preset.txt' });
+    document.body.append(link); link.click(); link.remove();
+    setTimeout(() => URL.revokeObjectURL(link.href), 4000);
+    say('Saved ' + link.download);
   };
   $('cam-btn').onclick = () => {
     const open = panel.classList.toggle('open');
     $('cam-btn').classList.toggle('active', open);
-    if (open) { mv.setAttribute('min-field-of-view', '10deg'); mv.setAttribute('max-field-of-view', '45deg'); const d = mv.getDimensions(); mv.setAttribute('max-camera-orbit', `Infinity auto ${Math.hypot(d.x, d.y, d.z) * 15}m`); sync(); }
+    if (open) { mv.setAttribute('min-field-of-view', '10deg'); mv.setAttribute('max-field-of-view', '45deg'); const d = mv.getDimensions(); if (!$('hdri-lock').classList.contains('active')) mv.setAttribute('max-camera-orbit', `Infinity auto ${Math.hypot(d.x, d.y, d.z) * 15}m`); sync(); }
   };
   $('qr-btn').addEventListener('click', () => $('hdri-panel').classList.remove('open'));
   // drag any pop-up by its empty areas (desktop)
@@ -2222,12 +2290,16 @@ const $e=id=>document.getElementById(id);
 const dl=(blob,name)=>{const a=Object.assign(document.createElement('a'),{href:URL.createObjectURL(blob),download:name});document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)};
 async function unpack(en){
   await ensureZip();
-  const f=fflate.unzipSync(new Uint8Array(en.zip instanceof Blob?await en.zip.arrayBuffer():await(await fetch(en.zip)).arrayBuffer()));
-  const names=Object.keys(f).filter(n=>!/(^|\/)(__MACOSX|\._)/.test(n)&&!n.endsWith('/')),g=names.find(n=>/\.glb$/i.test(n));
+  let buf;
+  if(en.zip instanceof Blob)buf=await en.zip.arrayBuffer();
+  else{const r=await fetch(en.zip);if(!r.ok)throw Error('Download failed ('+r.status+')');buf=await r.arrayBuffer()}
+  const f=fflate.unzipSync(new Uint8Array(buf));
+  const names=Object.keys(f).filter(n=>!/(^|\/)(__MACOSX|\._)/.test(n)&&!n.endsWith('/')),g=names.find(n=>/\.glb$/i.test(n)),isDecal=n=>/(^|\/)decals\//i.test(n);
   if(!g)throw Error('No .glb in bundle');
-  en.src=en.originalSrc=URL.createObjectURL(new Blob([f[g]],{type:'model/gltf-binary'}));
-  const h=names.find(n=>/\.(hdr|jpe?g|png|webp)$/i.test(n));if(h)en.hdr=new File([f[h]],h.split('/').pop());
-  const p=names.find(n=>/preset\.json$/i.test(n));if(p)try{en.preset=JSON.parse(new TextDecoder().decode(f[p]))}catch(e){console.warn('Bad preset.json')}
+  en.src=en.originalSrc=en.unpackedUrl=URL.createObjectURL(new Blob([f[g]],{type:'model/gltf-binary'}));
+  en.files={};names.filter(isDecal).forEach(n=>{en.files[n.replace(/^.*?(decals\/)/i,'$1')]=f[n]});   // decal images are not HDRIs
+  const h=names.find(n=>/\.(hdr|jpe?g|png|webp)$/i.test(n)&&!isDecal(n));if(h)en.hdr=new File([f[h]],h.split('/').pop());
+  const p=names.find(n=>/(^|\/)preset\.json$/i.test(n));if(p)try{en.preset=JSON.parse(new TextDecoder().decode(f[p]))}catch(e){console.warn('Bad preset.json')}
   en.ready=true;
 }
 function useHdr(en){
@@ -2237,12 +2309,15 @@ function useHdr(en){
   $e('hdri-panel').classList.remove('open');
   const hs=en.preset?.hdri;if(hs)for(const[id,w]of[['hdri-bg',hs.backdrop],['hdri-ground',hs.ground]])if(w!=null&&$e(id).classList.contains('active')!==!!w)$e(id).click();
 }
-const sw0=window.switchTo;
+const sw0=window.switchTo;let swTok=0;
 window.switchTo=async i=>{
-  const en=modelList[i];
+  const en=modelList[i],tk=++swTok;
   if(en?.zip&&!en.ready){badge.textContent=en.name+' · unpacking';badge.classList.remove('hidden');
-    try{await(en.busy||(en.busy=unpack(en)))}catch(e){en.busy=null;badge.textContent=en.name+' · '+e.message;console.warn(e);return}}
-  sw0(i);if(en?.hdr)useHdr(en);
+    try{await(en.busy||(en.busy=unpack(en)))}catch(e){en.busy=null;badge.textContent=en.name+' · '+e.message;console.warn(e);return}
+    if(tk!==swTok)return;                 // the person clicked another tab while this one was unpacking
+  }
+  const at=en?modelList.indexOf(en):i;if(at<0)return;   // tab removed meanwhile
+  sw0(at);if(en?.hdr)useHdr(en);
 };
 const lf0=window.loadFile;
 window.loadFile=file=>{
@@ -2253,19 +2328,58 @@ window.loadFile=file=>{
 };
 function applyPreset(en){
   const p=en.preset;if(!p)return;if(p.pal&&!en.pal)en.pal=p.pal;
+  if(p.light&&p.light!=='custom'){const b=$e('light-'+p.light);if(b&&!b.classList.contains('active'))b.click()}
   if(p.exposure)mv.setAttribute('exposure',p.exposure);if(p.shadowIntensity)mv.setAttribute('shadow-intensity',p.shadowIntensity);
-  if(p.studio){setStudioColor(p.studio);$e('studio-color-custom').value=p.studio}
-  if(!en.presetDone&&p.layers){en.presetDone=1;for(const g of en.groups){const l=p.layers[g.name];if(l&&P[l.k])g.mat={k:l.k,p:{...P[l.k].d,...l.p},v:{}}}}
+  if(p.shadowSoftness)mv.setAttribute('shadow-softness',p.shadowSoftness);
+  if(p.tone&&window.setTone)window.setTone(p.tone);
+  if(p.studio)setStudioUI(p.studio);
+  if(p.effects&&window.fx)window.fx.set(p.effects);
+  if(en.presetDone)return;
+  const list=p.layerList||(p.layers?Object.entries(p.layers).map(([name,l])=>({name,...l})):[]);
+  if(!list.length)return;
+  en.presetDone=1;
+  for(const l of list){
+    if(!P[l.k])continue;
+    const mat=()=>({k:l.k,p:{...P[l.k].d,...l.p},v:{}});
+    let g=null;
+    if(l.els){                                           // bundles v3 remember exactly which elements a layer held
+      const key=l.els.join(',');
+      g=en.groups.find(x=>x.els.join(',')===key);
+      if(!g){                                            // layer had been split or merged: give each element its own copy
+        for(const i of l.els){const e=en.els[i];if(!e)continue;if(grp(e.g).els.length>1)detach(i,true);const ng=grp(e.g);ng.mat=mat();ng.name=l.name}
+        continue;
+      }
+    }else g=en.groups.find(x=>x.name===l.name&&!x.mat);  // older bundles: by name (first free layer with that name)
+    if(!g)continue;
+    g.mat=mat();
+    if(l.imgFile&&en.files?.[l.imgFile]){
+      const im=new Image();
+      im.onload=()=>{if(g.mat){g.mat.p.img=im;refresh(g);if(tray.classList.contains('open'))draw()}};
+      im.src=URL.createObjectURL(new Blob([en.files[l.imgFile]],{type:'image/png'}));
+    }
+  }
 }
 async function saveBundle(en){
   if(!en.raw)throw Error('Model not analysed yet');
   await ensureZip();
-  const n=en.name.replace(/[\\/:*?"<>|]/g,'_'),z={},l=$e('hdri-list');
+  const clean=s=>s.replace(/[\\/:*?"<>|]/g,'_'),n=clean(en.name),z={},l=$e('hdri-list'),on=id=>$e(id).classList.contains('active');
   z[n+'.glb']=[new Uint8Array(en.raw),{level:0}];
-  if($e('light-custom').classList.contains('active')&&l.value&&!/^https?:/.test(l.value))z[l.selectedOptions[0].text]=[new Uint8Array(await(await fetch(l.value.split('#')[0])).arrayBuffer()),{level:0}];
-  const rs=rig.snapshot(),layers={},on=id=>$e(id).classList.contains('active');
-  en.groups.forEach(g=>{if(g.mat){const{img,...p}=g.mat.p;layers[g.name]={k:g.mat.k,p}}});
-  z['preset.json']=new TextEncoder().encode(JSON.stringify({pal:en.pal,version:2,rig:rs,camera:rs&&{orbit:rs.cam.orbit,target:`${rs.cam.target.x}m ${rs.cam.target.y}m ${rs.cam.target.z}m`,fov:rs.cam.fov},exposure:mv.getAttribute('exposure'),shadowIntensity:mv.getAttribute('shadow-intensity'),studio:document.querySelector('#studio-swatches .swatch.active')?.dataset.color||$e('studio-color-custom').value,hdri:{backdrop:on('hdri-bg'),ground:on('hdri-ground')},layers},null,1));
+  if(on('light-custom')&&l.value&&!/^https?:/.test(l.value))z[clean(l.selectedOptions[0].text)]=[new Uint8Array(await(await fetch(l.value.split('#')[0])).arrayBuffer()),{level:0}];
+  const rs=rig.snapshot(),layerList=[],layers={};let di=0;
+  for(const g of en.groups){
+    if(!g.mat)continue;
+    const{img,...p}=g.mat.p,e={name:g.name,els:[...g.els],k:g.mat.k,p};
+    if(img){                                             // decal pictures travel inside the bundle too
+      const w=img.naturalWidth||img.width,h=img.naturalHeight||img.height,sc=Math.min(1,2048/Math.max(w,h)),c=document.createElement('canvas');
+      c.width=Math.max(1,Math.round(w*sc));c.height=Math.max(1,Math.round(h*sc));c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+      const b=await new Promise(r=>c.toBlob(r,'image/png'));e.imgFile='decals/'+(++di)+'.png';z[e.imgFile]=[new Uint8Array(await b.arrayBuffer()),{level:0}];
+    }
+    layerList.push(e);layers[g.name]={k:e.k,p:e.p};      // "layers" is kept so older copies of the viewer can still read the bundle
+  }
+  const light=['light-studio','light-white','light-dramatic','light-custom'].find(on);
+  z['preset.json']=new TextEncoder().encode(JSON.stringify({pal:en.pal,version:3,rig:rs,camera:rs&&{orbit:rs.cam.orbit,target:`${rs.cam.target.x}m ${rs.cam.target.y}m ${rs.cam.target.z}m`,fov:rs.cam.fov},
+    exposure:mv.getAttribute('exposure'),shadowIntensity:mv.getAttribute('shadow-intensity'),shadowSoftness:mv.getAttribute('shadow-softness'),tone:mv.getAttribute('tone-mapping'),
+    light:light&&light.slice(6),studio:window.studioHex,hdri:{backdrop:on('hdri-bg'),ground:on('hdri-ground')},effects:window.fx?.get(),layerList,layers},null,1));
   dl(new Blob([fflate.zipSync(z)],{type:'application/zip'}),n+'-bundle.zip');
 }
 
@@ -2353,7 +2467,7 @@ const $ = id => document.getElementById(id), mv = $('mv'), gb = $('gb');
 const btn = document.createElement('button'); btn.className = 'icon-btn'; btn.title = 'Gumball'; btn.setAttribute('aria-label', 'Gumball');
 btn.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 14V3m0 11 8 5m-8-5-8 5M9 6l3-3 3 3"/></svg>';
 $('cam-btn').after(btn);
-let on = false, pts = null, drag = null, last = '';
+let on = false, pts = null, drag = null, last = '', loop = 0;
 const line = d => `<path class="hit" d="${d}"/><path d="${d}"/>`;
 // v is a point in the scene frame, where the camera looks at the origin
 function proj(s, v) {
@@ -2361,7 +2475,7 @@ function proj(s, v) {
   return { x: r.left + (p.x + 1) / 2 * r.width, y: r.top + (1 - p.y) / 2 * r.height };
 }
 function draw() {
-  if (!on) return; requestAnimationFrame(draw);
+  if (!on) return; loop = requestAnimationFrame(draw);
   const s = getThreeScene();
   if (!mv.loaded || !s || !rig.ready) return;
   // where the car's centre really is on screen right now, wherever the rig has put it
@@ -2378,7 +2492,7 @@ function draw() {
   gb.querySelector('[data-h=r]').innerHTML = line(ring);
   gb.querySelector('[data-h=c]').innerHTML = `<circle cx="${o.x}" cy="${o.y}" r="6"/>`;
 }
-btn.onclick = () => { on = !on; last = ''; btn.classList.toggle('active', on); gb.classList.toggle('on', on); if (on) { if (rig.spin) $('rotate-btn').click(); draw(); } };
+btn.onclick = () => { on = !on; last = ''; btn.classList.toggle('active', on); gb.classList.toggle('on', on); cancelAnimationFrame(loop); if (on) { if (rig.spin) $('rotate-btn').click(); draw(); } };
 const angle = e => Math.atan2(e.clientY - pts.o.y, e.clientX - pts.o.x);
 gb.addEventListener('pointerdown', e => {
   const k = e.target.closest('[data-h]')?.dataset.h; if (!k || !pts) return;
@@ -2405,13 +2519,23 @@ gb.addEventListener('pointermove', e => {
 (()=>{
 const $=id=>document.getElementById(id),mv=$('mv'),g=document.createElement('div');
 g.className='paint-group';
-g.innerHTML='<span class="paint-label">Tone mapping</span><select id="r-tone" aria-label="Tone mapping"><option value="neutral">Neutral (true colour)</option><option value="aces">ACES (filmic)</option><option value="agx">AgX (soft highlights)</option></select><span class="paint-label">Shadow strength</span><input type="range" id="r-shadow" min="0" max="2" step="0.05" value="1.4"><span class="paint-label">Shadow softness</span><input type="range" id="r-soft" min="0" max="1" step="0.01" value="1">';
+g.innerHTML='<span class="paint-label">Tone mapping</span><select id="r-tone" aria-label="Tone mapping"><option value="neutral">Neutral (true colour)</option><option value="aces">ACES (filmic)</option><option value="agx">AgX (soft highlights)</option></select><span class="paint-label">Exposure</span><input type="range" id="r-exp" min="0.2" max="2.5" step="0.05" value="1.1"><span class="paint-label">Shadow strength</span><input type="range" id="r-shadow" min="0" max="2" step="0.05" value="1.4"><span class="paint-label">Shadow softness</span><input type="range" id="r-soft" min="0" max="1" step="0.01" value="1">';
 $('cam-out').before(g);
-$('r-tone').onchange=e=>mv.setAttribute('tone-mapping',e.target.value);
+// With post-processing on, model-viewer's own tone mapping is bypassed, so the effects script re-applies it (syncGrade)
+window.setTone=v=>{mv.setAttribute('tone-mapping',v);window.syncGrade?.()};
+$('r-tone').onchange=e=>window.setTone(e.target.value);
+$('r-exp').oninput=e=>mv.setAttribute('exposure',e.target.value);
 $('r-shadow').oninput=e=>mv.setAttribute('shadow-intensity',e.target.value);
 $('r-soft').oninput=e=>mv.setAttribute('shadow-softness',e.target.value);
-const read=()=>{$('r-shadow').value=mv.getAttribute('shadow-intensity')??1.4;$('r-soft').value=mv.getAttribute('shadow-softness')??1};
-['cam-btn','light-studio','light-white','light-dramatic'].forEach(id=>$(id).addEventListener('click',()=>setTimeout(read)));
+// one source of truth: the model-viewer attributes. Every control follows them, whoever changed them (presets, bundles, text import)
+const read=()=>{
+  const put=(id,v)=>{const el=$(id);if(el&&v!=null&&document.activeElement!==el)el.value=v};
+  const ex=mv.getAttribute('exposure');put('r-exp',ex);put('hdri-exp',ex);
+  put('r-shadow',mv.getAttribute('shadow-intensity')??1.4);put('r-soft',mv.getAttribute('shadow-softness')??1);
+  const t=mv.getAttribute('tone-mapping')||'neutral',s=$('r-tone');if(s.value!==t)s.value=t;
+};
+new MutationObserver(read).observe(mv,{attributes:true,attributeFilter:['exposure','shadow-intensity','shadow-softness','tone-mapping']});
+read();
 })();
 </script>
 <style>
@@ -2485,15 +2609,25 @@ home.addEventListener('pointerup',()=>{from=null});
 // post-processing
 const state={ao:matchMedia('(pointer:fine)').matches,aa:matchMedia('(pointer:fine)').matches,bloom:false};
 const tags={ao:['ssao-effect',{strength:2}],aa:['smaa-effect',{quality:'high'}],bloom:['bloom-effect',{strength:.4,threshold:.9}]};
+const TONE={neutral:'NEUTRAL',aces:'ACES_FILMIC',agx:'AGX'};
+const toneKey=()=>TONE[mv.getAttribute('tone-mapping')]||'NEUTRAL';
+// Under <effect-composer> model-viewer's tone-mapping/exposure are ignored (three.js only tone-maps what goes to the screen),
+// so the tone map is done by a <color-grade-effect>. Order: occlusion, bloom, tone map, then edge smoothing.
+window.syncGrade=()=>{const c=mv.querySelector('color-grade-effect');if(c)c.setAttribute('tonemapping',toneKey())};
 function effects(){
   mv.querySelector('effect-composer')?.remove();
   if(!Object.values(state).some(Boolean))return;
   const c=document.createElement('effect-composer');c.setAttribute('render-mode','quality');c.setAttribute('msaa','4');
-  for(const k in tags)if(state[k]){const x=document.createElement(tags[k][0]);for(const[a,v]of Object.entries(tags[k][1]))x.setAttribute(a,v);c.append(x)}
+  const add=(tag,attrs)=>{const x=document.createElement(tag);for(const[a,v]of Object.entries(attrs))x.setAttribute(a,v);c.append(x)};
+  for(const k of['ao','bloom'])if(state[k])add(...tags[k]);
+  add('color-grade-effect',{tonemapping:toneKey()});
+  if(state.aa)add(...tags.aa);
   mv.append(c);
 }
+const btns={};
+window.fx={get:()=>({...state}),set(n){let ch=false;for(const k in state)if(k in n&&state[k]!==!!n[k]){state[k]=!!n[k];ch=true}for(const k in btns)btns[k].classList.toggle('active',state[k]);if(ch)effects()}};
 const g=el('div','paint-group fx');g.append(el('span','paint-label','Effects'));
-for(const[k,t]of[['ao','Ambient occlusion'],['aa','Edge smoothing'],['bloom','Bloom']]){const b=btn(t,()=>{state[k]=!state[k];b.classList.toggle('active',state[k]);effects()},'ui-b'+(state[k]?' active':''));g.append(b)}
+for(const[k,t]of[['ao','Ambient occlusion'],['aa','Edge smoothing'],['bloom','Bloom']]){const b=btn(t,()=>{state[k]=!state[k];b.classList.toggle('active',state[k]);effects()},'ui-b'+(state[k]?' active':''));btns[k]=b;g.append(b)}
 $('cam-out').before(g);
 customElements.whenDefined('effect-composer').then(()=>{if(mv.loaded)effects();else mv.addEventListener('load',effects,{once:true})});
 })();
