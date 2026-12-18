@@ -3539,8 +3539,17 @@ body.ui-hidden #dl-menu{display:none}
     return { l: b.left, t: b.top - dy, r: b.right, b: b.bottom - dy };
   };
   const clash = (a, b, g = M) => a.l < b.r + g - .5 && a.r + g > b.l + .5 && a.t < b.b + g - .5 && a.b + g > b.t + .5;
-  const floor = () => { const bar = $('panel'); return (bar && !bar.classList.contains('hidden') && bar.getClientRects().length ? bar.getBoundingClientRect().top : innerHeight) - M; };
-  const obstacles = m => [...menus.filter(o => o !== m && isOpen(o)).map(o => rect(o.el)), ...(palOpen() ? [rect(pal)] : [])];
+  const logo = $('kg');                                                             // the K/G mark in the top-left corner
+  const shown = el => !!el && el.getClientRects().length > 0;
+  const floor = (x, w) => {         // how far down a column may reach: the screen edge where it is clear of the toolbar, else just above the toolbar
+    const bar = $('panel');
+    if (bar && !bar.classList.contains('hidden') && shown(bar)) {
+      const b = bar.getBoundingClientRect();
+      if (x < b.right + M && x + w > b.left - M) return b.top - M;
+    }
+    return innerHeight - M;
+  };
+  const obstacles = m => [...menus.filter(o => o !== m && isOpen(o)).map(o => rect(o.el)), ...(palOpen() ? [rect(pal)] : []), ...(shown(logo) ? [rect(logo)] : [])];
   const put = (m, x, y, room) => {
     Object.assign(m.el.style, { left: x + 'px', top: y + 'px', right: 'auto', maxHeight: Math.max(120, room) + 'px' });
     m.auto = `${m.el.style.left},${m.el.style.top}`; return true;
@@ -3553,19 +3562,21 @@ body.ui-hidden #dl-menu{display:none}
   function place(m) {
     const el = m.el, keep = el.style.maxHeight; el.style.maxHeight = 'none';
     const w = el.offsetWidth, h = el.offsetHeight; el.style.maxHeight = keep;      // its natural size
-    const B = floor(), obs = obstacles(m), right = m.side === 'right';
+    const obs = obstacles(m), right = m.side === 'right';
     const corner = right ? innerWidth - M - w : M;
     const xs = [...new Set([corner, ...obs.map(o => right ? o.l - M - w : o.r + M)])]
       .filter(x => x >= M - .5 && x + w <= innerWidth - M + .5).sort((a, b) => right ? b - a : a - b);   // corner first, then towards the centre
     const ys = [...new Set([M, ...obs.map(o => o.b + M)])].sort((a, b) => a - b);                          // top first, then below what is there
-    let best = null;                                                               // if it cannot fit whole, the roomiest slot (it scrolls inside)
+    let usable = null, best = null;           // if it cannot fit whole: the first slot in corner order that is tall enough to use, else the roomiest
     for (const x of xs) for (const y of ys) {
-      const room = B - y; if (room < Math.min(h, 200)) continue;
+      const room = floor(x, w) - y; if (room < Math.min(h, 200)) continue;
       if (obs.some(o => clash({ l: x, t: y, r: x + w, b: y + Math.min(h, room) }, o))) continue;
       if (room >= h) return put(m, x, y, room);                                    // the whole pop-up fits here
+      if (!usable && room >= 480) usable = { x, y, room };
       if (!best || room > best.room) best = { x, y, room };
     }
-    if (best) return put(m, best.x, best.y, best.room);
+    const pick = usable || best;
+    if (pick) return put(m, pick.x, pick.y, pick.room);
     return false;
   }
 
@@ -3577,8 +3588,8 @@ body.ui-hidden #dl-menu{display:none}
     if (dragged && !obstacles(m).some(o => clash(rect(m.el), o, 0))) return;       // somewhere the person put it, and it is clear
     if (place(m)) return;
     others.forEach(o => o.close());                                                // no room anywhere: the one being opened wins
-    const B = floor(), w = m.el.offsetWidth;
-    put(m, m.side === 'right' ? innerWidth - M - w : M, M, B - M);
+    const w = m.el.offsetWidth, x = m.side === 'right' ? innerWidth - M - w : M, y = m.side === 'right' ? M : (shown(logo) ? rect(logo).b + M : M);
+    put(m, x, y, floor(x, w) - y);
   }
 
   menus.forEach(m => {
