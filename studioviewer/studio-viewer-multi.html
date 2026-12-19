@@ -1532,6 +1532,14 @@ initPreload();
 #rot-panel .chip{width:auto;flex:1;border:1px solid var(--ui-border);font:700 9px var(--f-body);letter-spacing:var(--ls-stencil);text-transform:uppercase}
 #rot-panel .chip.active{border-color:rgba(91,160,164,.3)}
 #rot-panel .rn{margin-bottom:10px}
+#shot-list{max-height:150px;overflow:auto;margin:2px 0 6px}
+#shot-list .sr{display:flex;align-items:center;gap:6px;font-size:10px;padding:3px 4px;border-radius:6px;cursor:pointer}
+#shot-list .sr:hover{background:rgba(91,160,164,.16)}
+#shot-list .sr b{flex:1;font-weight:400;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#shot-list .sr small{color:var(--ui-muted);font-size:9px;font-variant-numeric:tabular-nums}
+#shot-list .sr button{background:none;border:0;color:var(--ui-muted);cursor:pointer;font:12px var(--f-body);padding:2px 5px;border-radius:4px}
+#shot-list .sr button:hover{color:var(--ui-text);background:rgba(128,128,128,.15)}
+#shot-list .none{font-size:10px;color:var(--ui-muted);padding:2px 4px}
 #rot-panel .rn input[type=range]{margin:0}
 #rot-panel .mx-hint{margin:8px 0 0}
 #rot-go{width:100%;padding:8px;display:flex;align-items:center;justify-content:center;gap:6px;background:rgba(91,160,164,.10);border:1px solid rgba(91,160,164,.28);font:700 10px var(--f-meta);letter-spacing:var(--ls-stencil);text-transform:uppercase;color:var(--c-accent);cursor:pointer;transition:background var(--dur-fast),border-color var(--dur-fast)}
@@ -1552,6 +1560,16 @@ initPreload();
   <span class="paint-label">Pan range (degrees, the furthest it drifts)</span><input type="range" id="rot-pan" min="0" max="40" step="1" value="12">
   <span class="paint-label">Between angles</span>
   <div class="row"><button class="icon-btn chip active" id="rot-cut" type="button">Cut</button><button class="icon-btn chip" id="rot-glide" type="button">Glide</button></div></div>
+ <div class="paint-group" data-for="cinematic"><span class="paint-label">Shots</span>
+  <div id="shot-list" role="list"></div>
+  <div class="row"><button class="icon-btn chip" id="shot-add" type="button" title="Save the camera as it is now (angle, height, distance and lens) as a shot">Add current view</button><button class="icon-btn chip" id="shot-classic" type="button" title="Add front three-quarter, side, rear three-quarter and a low front shot, measured from the car's nose">Classic set</button><button class="icon-btn chip" id="shot-clear" type="button">Clear</button></div>
+  <span class="paint-label">Play shots</span>
+  <div class="row"><button class="icon-btn chip active" id="shot-seq" type="button">In order</button><button class="icon-btn chip" id="shot-shuf" type="button">Shuffle</button></div>
+  <span class="paint-label">Classic set from the car's</span>
+  <div class="row"><button class="icon-btn chip active" id="shot-right" type="button">Right side</button><button class="icon-btn chip" id="shot-left" type="button">Left side</button></div>
+  <span class="paint-label">Car front</span>
+  <div class="row"><button class="icon-btn chip" id="front-set" type="button" title="Orbit the camera so it looks at the car's nose head-on, then click. Shots are measured from this.">Front = current view</button></div>
+  <p class="mx-hint" id="shot-hint"></p></div>
  <div class="paint-group"><span class="paint-label">Use on another page</span>
   <div class="row"><button class="icon-btn chip" id="rot-copy" type="button" title="Copy a script tag you can paste into any page that has a model-viewer">Copy script</button><button class="icon-btn chip" id="rot-save" type="button" title="Save the same script as a .js file">Save .js</button></div>
   <p class="mx-hint" id="rot-msg" role="status"></p></div>
@@ -1598,6 +1616,7 @@ function refit() {
     C0: [0, 0, 0],            // car centre as the file has it
     car: { x: 0, z: 0 },      // car offset (metres)
     yaw: 0,                   // car rotation about its own centre (radians)
+    front: 0,                 // where the car's nose points in the file's own frame (radians, 0 = towards the camera at orbit 0)
     T: [0, 0, 0],             // camera focus point
     lock: false, spin: false, speed: 3,
     rotY,
@@ -1660,7 +1679,8 @@ function refit() {
       if (!this.ready) return null;
       const o = mv.getCameraOrbit();
       return {
-        car: { x: n(this.car.x, 4), z: n(this.car.z, 4), yaw: n(deg(this.yaw), 4) },
+        car: { x: n(this.car.x, 4), z: n(this.car.z, 4), yaw: n(deg(this.yaw), 4), front: n(deg(this.front), 3) },
+        shots: window.autoRotate?.shotsState?.(),
         cam: { orbit: `${o.theta}rad ${o.phi}rad ${o.radius}m`, fov: `${mv.getFieldOfView()}deg`,
                target: { x: this.T[0], y: this.T[1], z: this.T[2] } },
         lock: this.lock, spin: this.spin, speed: this.speed
@@ -1668,10 +1688,11 @@ function refit() {
     },
     restore(s, legacy) {
       let orbit = 'auto auto auto', fov = 'auto';
-      this.car = { x: 0, z: 0 }; this.yaw = 0; this.T = [...this.C0];
+      this.car = { x: 0, z: 0 }; this.yaw = 0; this.T = [...this.C0]; this.front = 0;
+      window.autoRotate?.restoreShots?.(s?.shots);
       if (s) {
         const f = v => Number.isFinite(+v) ? +v : 0;
-        this.car = { x: f(s.car?.x), z: f(s.car?.z) }; this.yaw = rad(f(s.car?.yaw));
+        this.car = { x: f(s.car?.x), z: f(s.car?.z) }; this.yaw = rad(f(s.car?.yaw)); this.front = rad(f(s.car?.front));
         const t = s.cam?.target;
         this.T = t && [t.x, t.y, t.z].every(v => Number.isFinite(+v)) ? [+t.x, +t.y, +t.z] : this.centre();
         orbit = s.cam?.orbit || orbit; fov = s.cam?.fov || fov;
@@ -1778,6 +1799,12 @@ function refit() {
       'shadow-softness': mv.getAttribute('shadow-softness') || '1',
       'tone-mapping': mv.getAttribute('tone-mapping')
     });
+    const rg = window.autoRotate?.range?.();   // set shots can sit outside the current view, so the tag's limits must reach them
+    if (rg) {
+      const p0 = Math.min(ph, rg.phi[0]), p1 = Math.max(ph, rg.phi[1]), r0 = Math.min(r, rg.r[0]), r1 = Math.max(r, rg.r[1]);
+      a['min-camera-orbit'] = `auto ${n(Math.max(0, p0 - 6))}deg ${n(r0 * .8, 3)}m`; a['max-camera-orbit'] = `auto ${n(Math.min(180, p1 + 6))}deg ${n(r1 * 1.2, 3)}m`;
+      if (rg.fov) { a['min-field-of-view'] = `${n(Math.max(1, Math.min(f, rg.fov[0]) - 3))}deg`; a['max-field-of-view'] = `${n(Math.max(f, rg.fov[1]) + 3)}deg`; }
+    }
     const colour = window.studioHex;   // also right after a custom colour, when no swatch is active
     if (!sky && colour) a.style = `background:${colour}`;
 
@@ -2036,6 +2063,8 @@ function studioAutoCamera(el, options) {
     pan: 12,                    // cinematic: the most the camera drifts during a shot, in degrees
     panSpeed: 0,                // cinematic: degrees per second the camera drifts (0 = spread the pan over the whole shot)
     transition: 'cut',          // cinematic: 'cut' or 'glide' to the next angle
+    shots: null,                // cinematic: a list of set shots, { theta, phi, radius, fov } in degrees and metres (empty = random angles)
+    order: 'sequence',          // cinematic with set shots: 'sequence' (in order) or 'shuffle'
     hold: 1200,                 // milliseconds to wait after a visitor lets go
     autoStart: true,            // start as soon as this runs
     respectReducedMotion: true  // stay still for visitors who ask their device for less motion
@@ -2044,20 +2073,63 @@ function studioAutoCamera(el, options) {
   const rad = d => d * Math.PI / 180;
   const ease = t => 0.5 - 0.5 * Math.cos(Math.PI * Math.min(1, Math.max(0, t)));
   const calm = window.matchMedia ? matchMedia('(prefers-reduced-motion: reduce)') : null;
-  let on = false, raf = 0, last = 0, resumeAt = 0, down = false, seen = true, run = null, sent = '';
+  let on = false, raf = 0, last = 0, resumeAt = 0, down = false, seen = true, run = null, sent = '', sentFov = 0;
 
-  // Reads the camera once per stretch of motion. Tilt and distance stay fixed from here on.
+  // the set shots, if there are any (a list, or a function that returns one)
+  const shotList = () => {
+    const s = typeof cfg.shots === 'function' ? cfg.shots() : cfg.shots;
+    return Array.isArray(s) ? s.filter(x => x && isFinite(x.theta)) : [];
+  };
+
+  // Reads the camera once per stretch of motion. Without set shots, tilt and distance stay fixed from here on.
   const begin = now => {
     const o = el.getCameraOrbit();
-    run = { theta: o.theta, phi: o.phi, radius: o.radius, shotAt: now, anchor: o.theta, side: Math.random() < 0.5 ? -1 : 1, from: null };
+    run = { theta: o.theta, phi: o.phi, radius: o.radius, fov: el.getFieldOfView(), shotAt: now, anchor: o.theta, side: Math.random() < 0.5 ? -1 : 1, from: null,
+            idx: -1, here: null, to: null, now: null, resumed: true, jump: false };
     sent = '';
   };
-  const aim = (theta, jump) => {
-    const s = theta + 'rad ' + run.phi + 'rad ' + run.radius + 'm';
+  const aim = (theta, jump, phi = run.phi, radius = run.radius) => {
+    const s = theta + 'rad ' + phi + 'rad ' + radius + 'm';
     if (s === sent && !jump) return;
     sent = s; el.cameraOrbit = s;
     if (jump) el.jumpCameraToGoal();
   };
+  // how far the camera has drifted t seconds into a shot: 0 up to span (radians)
+  const drift = (t, span) => {
+    if (cfg.panSpeed > 0) {                                            // steady drift at panSpeed: eases in, then eases out at the pan limit
+      const v = rad(cfg.panSpeed), R = 1, land = span - v * R / 2;
+      let travel = t < R ? v * t * t / (2 * R) : v * (t - R / 2);
+      if (span > v * R && travel > land) { const u = Math.min(R, t - (land / v + R / 2)); travel = land + v * (u - u * u / (2 * R)); }
+      return Math.min(travel, span);
+    }
+    return span * ease(t / Math.max(1, cfg.shot));
+  };
+
+  // cinematic with set shots: play them in order (or shuffled), each with its own angle, tilt, distance and lens
+  const playShots = (now, list) => {
+    const length = Math.max(1, cfg.shot) * 1000, span = rad(cfg.pan);
+    if (!run.to || now - run.shotAt >= length) {
+      let i = 0;
+      if (list.length > 1) {
+        if (cfg.order === 'shuffle') { do { i = Math.floor(Math.random() * list.length); } while (i === run.idx); }
+        else i = (run.idx + 1) % list.length;
+      }
+      const s = list[i], from = run.now || { theta: run.theta, phi: run.phi, radius: run.radius, fov: run.fov };
+      const to = { theta: rad(s.theta), phi: isFinite(s.phi) ? rad(s.phi) : run.phi, radius: isFinite(s.radius) ? +s.radius : run.radius, fov: isFinite(s.fov) ? +s.fov : run.fov };
+      to.theta = from.theta + (((to.theta - from.theta + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI);   // the short way round
+      run.idx = i; run.from = from; run.to = to; run.shotAt = now; run.side = Math.random() < 0.5 ? -1 : 1;
+      run.eased = cfg.transition === 'glide' || run.resumed;    // a visitor who has just let go is eased back in, never jumped
+      run.jump = !run.eased; run.resumed = false;
+    }
+    const g = run.eased ? ease((now - run.shotAt) / GLIDE) : 1, mix = (p, q) => p + (q - p) * g;
+    const theta = mix(run.from.theta, run.to.theta + run.side * drift((now - run.shotAt) / 1000, span));
+    const phi = mix(run.from.phi, run.to.phi), radius = mix(run.from.radius, run.to.radius), fov = mix(run.from.fov, run.to.fov);
+    run.now = { theta, phi, radius, fov };
+    const jump = run.jump; run.jump = false;
+    aim(theta, jump, phi, radius);
+    if (list.some(x => isFinite(x.fov)) && Math.abs(fov - sentFov) > 0.01) { sentFov = fov; el.fieldOfView = fov + 'deg'; if (jump) el.jumpCameraToGoal(); }
+  };
+
   const frame = now => {
     raf = requestAnimationFrame(frame);
     const dt = Math.min(now - last, 100) / 1000; last = now;
@@ -2066,26 +2138,21 @@ function studioAutoCamera(el, options) {
     if (!run) begin(now);
     if (cfg.mode === 'circle') { run.theta += rad(cfg.speed) * dt; return aim(run.theta, false); }
 
-    // cinematic: a slow drift (a little pan), then a new angle
-    const length = Math.max(1, cfg.shot) * 1000, drift = rad(cfg.pan);
+    const list = shotList();
+    if (list.length) return playShots(now, list);
+
+    // cinematic, no set shots: a slow drift (a little pan), then a random new angle
+    const length = Math.max(1, cfg.shot) * 1000, span = rad(cfg.pan);
     let cut = false;
     if (now - run.shotAt >= length) {
-      const end = run.anchor + run.side * drift;                       // where the drift finished
+      const end = run.anchor + run.side * span;                        // where the drift finished
       run.from = end;
       run.anchor = end + rad(70 + Math.random() * 80) * (Math.random() < 0.5 ? -1 : 1);   // 70 to 150 degrees round
       run.side = Math.random() < 0.5 ? -1 : 1;
       run.shotAt = now;
       cut = cfg.transition !== 'glide';
     }
-    const t = (now - run.shotAt) / 1000;
-    let travel;
-    if (cfg.panSpeed > 0) {                                            // steady drift at panSpeed: eases in, then eases out at the pan limit
-      const v = rad(cfg.panSpeed), R = 1, land = drift - v * R / 2;
-      travel = t < R ? v * t * t / (2 * R) : v * (t - R / 2);
-      if (drift > v * R && travel > land) { const u = Math.min(R, t - (land / v + R / 2)); travel = land + v * (u - u * u / (2 * R)); }
-      travel = Math.min(travel, drift);
-    } else travel = drift * ease(t * 1000 / length);
-    let theta = run.anchor + run.side * travel;
+    let theta = run.anchor + run.side * drift((now - run.shotAt) / 1000, span);
     if (run.from !== null && cfg.transition === 'glide') {
       const g = Math.min(1, (now - run.shotAt) / GLIDE);
       theta = run.from + (theta - run.from) * ease(g);
@@ -2123,15 +2190,18 @@ function studioAutoCamera(el, options) {
 (() => {
   const $ = id => document.getElementById(id), mv = $('mv'), panel = $('rot-panel'), btn = $('rotate-btn');
   const n = (x, d = 2) => +(+x).toFixed(d);
-  const st = { style: 'circle', shot: 6, pan: 12, panSpeed: 2, transition: 'cut' };
+  const st = { style: 'circle', shot: 6, pan: 12, panSpeed: 2, transition: 'cut', order: 'sequence', side: 1, shots: [] };   // shots are measured from the car's nose, so they follow the car when it turns
   const HINT = 'Works with any model-viewer. The settings sit in CONFIG at the top of the script.';
   const DESC = {
     circle: 'Turns the car on the spot at a steady speed. With Lock car on, the camera orbits the car instead.',
-    cinematic: 'The camera drifts slowly, then cuts to a new angle. Height and distance stay as they are now.'
+    cinematic: 'The camera drifts slowly, then moves to a new angle. Add shots below and it plays those. With none, it picks angles at random at the height and distance it has now.'
   };
 
   // the same function the exported script contains, driving this viewer
-  const cine = studioAutoCamera(mv, { mode: 'cinematic', autoStart: false, respectReducedMotion: false, shot: st.shot, pan: st.pan, panSpeed: st.panSpeed, transition: st.transition });
+  const deg = r => r * 180 / Math.PI, wrap = a => ((a + 180) % 360 + 360) % 360 - 180;
+  const frontDeg = () => window.rig ? deg(rig.yaw + (rig.front || 0)) : 0;     // where the car's nose points, in the camera's turn
+  const absShots = () => st.shots.map(s => ({ theta: frontDeg() + s.az, phi: s.phi, radius: s.radius, fov: s.fov }));
+  const cine = studioAutoCamera(mv, { mode: 'cinematic', autoStart: false, respectReducedMotion: false, shot: st.shot, pan: st.pan, panSpeed: st.panSpeed, transition: st.transition, order: st.order, shots: absShots });
   const circleOn = () => !!(window.rig && rig.spin);
   const running = () => circleOn() || cine.running;
 
@@ -2155,7 +2225,73 @@ function studioAutoCamera(el, options) {
     const put = (id, v) => { const el = $(id); if (el && document.activeElement !== el && +el.value !== +v) el.value = v; };
     if (window.rig) put('c-spd', rig.speed);
     put('rot-shot', st.shot); put('rot-pspd', st.panSpeed); put('rot-pan', st.pan);
+    $('shot-seq').classList.toggle('active', st.order === 'sequence');
+    $('shot-shuf').classList.toggle('active', st.order === 'shuffle');
+    $('shot-right').classList.toggle('active', st.side === 1);
+    $('shot-left').classList.toggle('active', st.side === -1);
+    drawShots();
   }
+
+  /* ── set shots ── */
+  const fmtAz = a => { const w = wrap(a); return Math.abs(w) < 0.5 ? 'front' : Math.abs(w) > 179.5 ? 'rear' : (w > 0 ? 'R ' : 'L ') + Math.abs(Math.round(w)) + '\u00B0'; };
+  function drawShots() {
+    const box = $('shot-list'); if (!box) return;
+    box.replaceChildren();
+    if (!st.shots.length) { const p = document.createElement('div'); p.className = 'none'; p.textContent = 'No shots yet. The camera picks random angles.'; box.append(p); }
+    st.shots.forEach((s, i) => {
+      const row = document.createElement('div'), nm = document.createElement('b'), info = document.createElement('small'), x = document.createElement('button');
+      row.className = 'sr'; row.setAttribute('role', 'listitem'); row.title = 'Go to this shot';
+      nm.textContent = s.label || 'Shot ' + (i + 1);
+      info.textContent = fmtAz(s.az) + ' \u00B7 ' + (+s.phi).toFixed(0) + '\u00B0 \u00B7 ' + (+s.radius).toFixed(1) + 'm' + (isFinite(s.fov) ? ' \u00B7 ' + (+s.fov).toFixed(0) + '\u00B0 lens' : '');
+      x.type = 'button'; x.textContent = '\u00D7'; x.title = 'Remove this shot';
+      x.onclick = e => { e.stopPropagation(); st.shots.splice(i, 1); drawShots(); hint(); };
+      row.onclick = () => goTo(s);
+      row.append(nm, info, x); box.append(row);
+    });
+    hint();
+  }
+  const hint = () => {
+    const h = $('shot-hint'); if (!h) return;
+    const f = window.rig ? Math.round(wrap(deg(rig.front || 0))) : 0;
+    h.textContent = 'Angles are measured from the car\u2019s nose (now set at ' + f + '\u00B0 in the file). If a front shot shows the tail, orbit to the nose and press Front = current view.';
+  };
+  function goTo(s) {
+    cine.interrupt();
+    mv.cameraOrbit = (frontDeg() + s.az) + 'deg ' + s.phi + 'deg ' + s.radius + 'm';
+    if (isFinite(s.fov)) mv.fieldOfView = s.fov + 'deg';
+    mv.jumpCameraToGoal();
+  }
+  function addCurrent() {
+    if (!window.rig || !rig.ready) return;
+    const o = mv.getCameraOrbit();
+    st.shots.push({ label: 'View ' + (st.shots.length + 1), az: n(wrap(deg(o.theta) - frontDeg()), 1), phi: n(deg(o.phi), 1), radius: n(o.radius, 2), fov: n(mv.getFieldOfView(), 1) });
+    drawShots();
+  }
+  // the usual car-photography angles, measured from the nose: front 3/4 (the hero), side profile, rear 3/4, and a low front
+  function addClassic() {
+    if (!window.rig || !rig.ready) return;
+    const R = mv.getCameraOrbit().radius, s = st.side;
+    st.shots.push(
+      { label: 'Front 3/4', az: 38 * s, phi: 88.5, radius: n(R, 2) },
+      { label: 'Side', az: 90 * s, phi: 90.5, radius: n(R * 1.05, 2) },
+      { label: 'Rear 3/4', az: 142 * s, phi: 88.5, radius: n(R, 2) },
+      { label: 'Low front', az: -22 * s, phi: 94, radius: n(R * 0.92, 2) });
+    drawShots();
+  }
+  $('shot-add').onclick = addCurrent;
+  $('shot-classic').onclick = addClassic;
+  $('shot-clear').onclick = () => { st.shots = []; drawShots(); };
+  $('shot-seq').onclick = () => { st.order = 'sequence'; cine.update({ order: st.order }); ui(); };
+  $('shot-shuf').onclick = () => { st.order = 'shuffle'; cine.update({ order: st.order }); ui(); };
+  $('shot-right').onclick = () => { st.side = 1; ui(); };
+  $('shot-left').onclick = () => { st.side = -1; ui(); };
+  $('front-set').onclick = () => {   // the camera is looking at the nose right now: remember where that is in the file's own frame
+    if (!window.rig || !rig.ready) return;
+    const o = mv.getCameraOrbit(), keep = st.shots.map(s => frontDeg() + s.az);   // existing shots stay where they are in the world
+    rig.front = o.theta - rig.yaw;
+    st.shots.forEach((s, i) => { s.az = n(wrap(keep[i] - frontDeg()), 1); });
+    drawShots();
+  };
 
   function start(style) {
     st.style = style;
@@ -2213,6 +2349,9 @@ function studioAutoCamera(el, options) {
       `    pan: ${n(st.pan)},   // cinematic: the most the camera drifts during a shot, in degrees`,
       `    panSpeed: ${n(st.panSpeed)},   // cinematic: degrees per second the camera drifts (0 spreads the pan over the whole shot)`,
       `    transition: '${st.transition}',   // cinematic: 'cut' or 'glide' to the next angle`,
+      '    shots: [' + (st.shots.length ? '   // cinematic: set shots, played in turn (theta and phi in degrees, radius in metres). Empty = random angles' : '],   // cinematic: set shots. Empty = random angles'),
+      ...(st.shots.length ? [...absShots().map((s, i) => `      { theta: ${n(wrap(s.theta), 1)}, phi: ${n(s.phi, 1)}, radius: ${n(s.radius, 2)}${isFinite(s.fov) ? ', fov: ' + n(s.fov, 1) : ''} }${i < st.shots.length - 1 ? ',' : ''}   // ${String(st.shots[i].label || 'Shot ' + (i + 1)).replace(/[^\w .\/+-]/g, '')}`), '    ],'] : []),
+      `    order: '${st.order}',   // cinematic with set shots: 'sequence' (in order) or 'shuffle'`,
       `    speed: ${n(speed)},   // circle: degrees per second`,
       '    hold: 1200,   // milliseconds to wait after a visitor lets go',
       '    respectReducedMotion: true   // stay still for visitors who ask their device for less motion',
@@ -2253,6 +2392,18 @@ function studioAutoCamera(el, options) {
 
   /* ── presets: the cinematic script rides along in the live code block, and loads back from a saved .txt ── */
   const presetScript = () => cine.running && st.style === 'cinematic' ? build({ selector: '#mini-viewer', indent: '    ', lead: true }) : '';
+  // the tilt, distance and lens spread of the set shots, so the exported tag's limits do not clamp them
+  const range = () => {
+    if (!(cine.running && st.style === 'cinematic') || !st.shots.length) return null;
+    const lo = k => Math.min(...st.shots.map(s => +s[k])), hi = k => Math.max(...st.shots.map(s => +s[k])), fs = st.shots.map(s => +s.fov).filter(isFinite);
+    return { phi: [lo('phi'), hi('phi')], r: [lo('radius'), hi('radius')], fov: fs.length ? [Math.min(...fs), Math.max(...fs)] : null };
+  };
+  const shotsState = () => ({ order: st.order, side: st.side, shots: st.shots.map(s => ({ ...s })) });
+  const restoreShots = s => {
+    st.shots = Array.isArray(s?.shots) ? s.shots.filter(x => x && isFinite(x.az) && isFinite(x.phi) && isFinite(x.radius)).map(x => ({ ...x })) : [];
+    st.order = s?.order === 'shuffle' ? 'shuffle' : 'sequence'; st.side = s?.side === -1 ? -1 : 1;
+    cine.update({ order: st.order }); ui();
+  };
   function importFrom(text) {
     const m = /Studio auto-camera \((cinematic|circle)\)/.exec(text);
     if (!m || m[1] !== 'cinematic') { if (cine.running) { cine.stop(); ui(); } return; }
@@ -2261,10 +2412,16 @@ function studioAutoCamera(el, options) {
     const tr = /transition: '(cut|glide)'/.exec(cfg);
     const shot = num('shot', st.shot), pan = num('pan', st.pan);   // a script saved before camera speed existed: use the speed its own pan and shot imply
     Object.assign(st, { shot, pan, panSpeed: num('panSpeed', Math.max(0.5, n(pan / shot, 1))), transition: tr ? tr[1] : st.transition });
+    const blk = /\bshots: \[([\s\S]*?)\n?\s*\],/.exec(cfg), ord = /order: '(sequence|shuffle)'/.exec(cfg);
+    if (ord) st.order = ord[1];
+    st.shots = [];
+    if (blk) for (const s of blk[1].matchAll(/\{\s*theta:\s*(-?[\d.]+),\s*phi:\s*(-?[\d.]+),\s*radius:\s*(-?[\d.]+)(?:,\s*fov:\s*(-?[\d.]+))?\s*\},?[ \t]*(?:\/\/ *([^\n]*))?/g))
+      st.shots.push({ label: (s[5] || '').trim() || 'Shot ' + (st.shots.length + 1), az: n(wrap(+s[1] - frontDeg()), 1), phi: +s[2], radius: +s[3], ...(s[4] ? { fov: +s[4] } : {}) });
+    cine.update({ order: st.order });
     start('cinematic'); cine.interrupt();
   }
 
-  window.autoRotate = { sync: ui, start, stop, close: () => setOpen(false), exportScript: build, presetScript, importFrom, get running() { return running(); }, get style() { return st.style; } };
+  window.autoRotate = { sync: ui, start, stop, close: () => setOpen(false), exportScript: build, presetScript, importFrom, range, shotsState, restoreShots, get running() { return running(); }, get style() { return st.style; } };
   $('rot-msg').textContent = HINT;
   ui();
 })();
@@ -3466,7 +3623,7 @@ body.ui-hidden #dl-menu{display:none}
   const $ = id => document.getElementById(id), btn = $('dl-btn'), menu = $('dl-menu');
   const rigReady = () => { try { return !!rig.ready; } catch (_) { return false; } };
   const ITEMS = [
-    { t: 'Model-viewer code', s: 'Camera, lighting and effects as a snippet (.txt)', on: rigReady, tip: 'Load a model first', run: async () => window.saveViewerCode?.(), keep: true },
+    { t: 'Model-viewer code', s: () => window.autoRotate?.presetScript?.() ? 'Camera, lighting, effects and the auto-camera module with its settings and shots (.txt)' : 'Camera, lighting and effects (.txt). Start Auto-rotate > Cinematic first to include the auto-camera module', on: rigReady, tip: 'Load a model first', run: async () => window.saveViewerCode?.(), keep: true },
     { t: 'Bundle', s: 'Model, lighting, materials and presets (.zip)', on: () => window.cmf?.ready(), tip: 'Materials are still being analysed', run: () => cmf.saveBundle() },
     { t: 'GLB with materials', s: 'Model with your paints baked in (.glb)', on: () => window.cmf?.ready(), tip: 'Materials are still being analysed', run: (set, b) => cmf.exportGLB(set) }
   ];
@@ -3475,7 +3632,7 @@ body.ui-hidden #dl-menu{display:none}
     const note = document.createElement('p'); note.setAttribute('role', 'status');
     menu.replaceChildren(...ITEMS.map(it => {
       const b = document.createElement('button'), t = document.createElement('span'), s = document.createElement('small');
-      b.type = 'button'; b.setAttribute('role', 'menuitem'); t.textContent = it.t; s.textContent = it.s; b.append(t, s);
+      b.type = 'button'; b.setAttribute('role', 'menuitem'); t.textContent = it.t; s.textContent = typeof it.s === 'function' ? it.s() : it.s; b.append(t, s);
       if (!it.on()) { b.disabled = true; b.title = it.tip; }
       b.onclick = async () => {
         const set = { get textContent() { return t.textContent; }, set textContent(v) { t.textContent = v; }, set disabled(v) { b.disabled = v; } };
