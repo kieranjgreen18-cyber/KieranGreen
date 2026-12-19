@@ -179,10 +179,9 @@
     performance="high"
   >
     <effect-composer render-mode="quality" msaa="4">
-      <ssao-effect strength="2"></ssao-effect>
+      <ssao-effect strength="1"></ssao-effect>
       <bloom-effect strength="0.64" threshold="0.47" radius="0.24"></bloom-effect>
       <color-grade-effect tonemapping="NEUTRAL"></color-grade-effect>
-      <smaa-effect quality="high"></smaa-effect>
     </effect-composer>
   </model-viewer>
   <script>
@@ -324,87 +323,7 @@
       el.addEventListener('load', () => sc.updateTarget(0));
     });
   </script>
-  <script type="module">
-    // Depth of field: a custom pass added to the effect composer
-    const installDof = async function installDof(mv, cfg) {
-      const THREE = await import('three');
-      const VS = 'varying vec2 vUv;void main(){vUv=position.xy*0.5+0.5;gl_Position=vec4(position.xy,1.0,1.0);}';
-      const FS = [
-        'uniform sampler2D inputBuffer;uniform sampler2D depthBuffer;uniform vec2 texel;',
-        'uniform float near;uniform float far;uniform float focus;uniform float range;uniform float blur;uniform float boost;',
-        'varying vec2 vUv;',
-        'float dist(vec2 uv){float d=texture2D(depthBuffer,uv).r;return 2.0*near*far/(far+near-(2.0*d-1.0)*(far-near));}',
-        'float coc(float z){return clamp((abs(z-focus)-range)/max(focus,0.001)*2.0,0.0,1.0);}',
-        'void main(){',
-        '  vec4 c=texture2D(inputBuffer,vUv);float R=blur*coc(dist(vUv));',
-        '  if(R<0.5){gl_FragColor=c;return;}',
-        '  vec3 acc=c.rgb;float ws=1.0;',
-        '  for(int i=0;i<32;i++){',
-        '    float fi=float(i);float r=sqrt((fi+0.5)/32.0);float a=fi*2.39996323;',
-        '    vec2 uv=vUv+vec2(cos(a),sin(a))*r*R*texel;vec4 s=texture2D(inputBuffer,uv);',
-        '    float sc=blur*coc(dist(uv));float w=clamp(sc/max(r*R,1.0),0.0,1.0);',
-        '    w*=1.0+boost*pow(min(dot(s.rgb,vec3(0.2126,0.7152,0.0722)),2.0),2.0);',
-        '    acc+=s.rgb*w;ws+=w;}',
-        '  gl_FragColor=vec4(acc/ws,c.a);}'
-      ].join('\n');
-      const state = { ...cfg };
-      let Cls = null, pass = null, attached = null, stopped = false;
-      const innerOf = c => { for (const k of Reflect.ownKeys(c)) { const v = c[k]; if (v && Array.isArray(v.passes) && typeof v.addPass === 'function') return v; } return null; };
-      const make = inner => {
-        if (!Cls) {
-          const Base = Object.getPrototypeOf(inner.passes[0].constructor);   // postprocessing's Pass class, borrowed from the render pass
-          Cls = class extends Base {
-            constructor(owner) {
-              super('DofPass');
-              Object.defineProperty(this, 'needsDepthTexture', { value: true, writable: true, configurable: true });
-              this.owner = owner; this.sc = 1;
-              this.u = { inputBuffer: { value: null }, depthBuffer: { value: null }, texel: { value: new THREE.Vector2(1 / 1024, 1 / 1024) },
-                near: { value: 0.1 }, far: { value: 100 }, focus: { value: 1 }, range: { value: 0.1 }, blur: { value: 10 }, boost: { value: 0.5 } };
-              this.fullscreenMaterial = new THREE.ShaderMaterial({ uniforms: this.u, vertexShader: VS, fragmentShader: FS, depthWrite: false, depthTest: false, toneMapped: false });
-              this.refresh();
-            }
-            setDepthTexture(t) { this.u.depthBuffer.value = t; }
-            setSize(w, h) { this.u.texel.value.set(1 / w, 1 / h); this.sc = h / 900; this.refresh(); }
-            refresh() { const u = this.u; u.focus.value = state.focus; u.range.value = state.range; u.blur.value = state.blur * 28 * this.sc; u.boost.value = state.boost; }
-            render(r, inB, outB) {
-              const u = this.u, cam = this.owner.camera;
-              u.inputBuffer.value = inB.texture;
-              if (cam) { u.near.value = cam.near; u.far.value = cam.far; }
-              r.setRenderTarget(this.renderToScreen ? null : outB);
-              r.render(this.scene, this.camera);
-            }
-          };
-        }
-        pass = new Cls(inner);
-      };
-      return {
-        set(c) { Object.assign(state, c); if (pass) pass.refresh(); },
-        // (re)add the pass to the current <effect-composer>; waits for the composer to finish starting up
-        attach() {
-          let tries = 0;
-          const tick = () => {
-            if (stopped) return;
-            const comp = mv.querySelector('effect-composer'), inner = comp && innerOf(comp);
-            if (inner && inner.passes.length && typeof comp.addPass === 'function') {
-              if (attached === comp) return;
-              try { make(inner); comp.addPass(pass, false, false); attached = comp; }
-              catch (e) { console.warn('[dof]', e); }
-              return;
-            }
-            if (++tries < 300) requestAnimationFrame(tick); else console.warn('[dof] effect-composer not found');
-          };
-          tick();
-        },
-        detach() {
-          const comp = attached; attached = null;
-          if (comp && pass) { try { comp.removePass(pass, true); } catch (e) { /* composer already gone */ } }
-          pass = null;
-        }
-      };
-    };
-    const dof = await installDof(document.getElementById("mini-viewer"), {"focus":0.05,"range":100,"blur":0.12,"boost":3});
-    dof.attach();
-  </script>
+
 
   <div class="hero-vignette" aria-hidden="true"></div>
 
