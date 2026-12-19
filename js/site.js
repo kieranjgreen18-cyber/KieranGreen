@@ -1878,7 +1878,7 @@ const _mvIsMobile = window.matchMedia('(pointer: coarse)').matches;
 const _applyMVConfig = (MV) => {
   if (!MV) return;
   if (typeof MV.minimumRenderScale === 'number')
-    MV.minimumRenderScale = _mvIsMobile ? 0.35 : 0.5;
+    MV.minimumRenderScale = _mvIsMobile ? 0.75 : 1;   // matches the studio: stops model-viewer dropping resolution (soft/blurry) under load
   if ('powerPreference' in MV)
     MV.powerPreference = 'high-performance';
 };
