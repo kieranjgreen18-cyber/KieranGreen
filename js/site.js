@@ -914,7 +914,7 @@ class Hero3DContainer {
     // Re-enable auto-rotate and resume the render loop (was paused on exit).
     if (this._viewer && !this._fpsDegraded) {
       try { this._viewer.play(); } catch(e) { /* non-fatal */ }
-      this._viewer.setAttribute('auto-rotate', '');
+      // auto-rotate disabled: studio auto-camera drives the orbit
     }
     // Start (or restart) the performance monitor for this visit.
     // Reset counters on re-entry so stale strikes from a previous visit don't carry over.
@@ -962,10 +962,6 @@ class Hero3DContainer {
       this._viewer.removeAttribute('auto-rotate');
       try { this._viewer.pauseAllAnimations(); } catch(e) { /* non-fatal */ }
       if (window.matchMedia('(pointer: coarse)').matches) {
-        try {
-          this._viewer.cameraOrbit = '-20deg 92deg 50%';
-          this._viewer.jumpCameraToGoal();
-        } catch(e) { /* non-fatal — viewer may not be loaded yet */ }
       }
     }
     setTimeout(() => { if (!this._active) this._root.style.visibility = 'hidden'; }, 420);
@@ -1025,7 +1021,7 @@ class Hero3DContainer {
 
   _scheduleRotateResume() {
     if (this._rotateTimer) clearTimeout(this._rotateTimer);
-    this._rotateTimer = setTimeout(() => this._viewer?.setAttribute('auto-rotate', ''), 800);
+    // auto-rotate resume disabled: studio auto-camera drives the orbit
   }
 
   _dismissHint() {
