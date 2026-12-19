@@ -844,15 +844,11 @@ class Hero3DContainer {
 
       if (isMobile) {
         // ── Mobile memory optimisations ────────────────────────────────
-        // No skybox on touch devices — the 8K backdrop would cost ~150 MB of
-        // GPU memory. The inline script in index.html (right after <model-viewer>)
-        // already swapped environment-image to the 1K lighting map and removed
-        // skybox-image before model-viewer started loading; these calls are a
-        // harmless safety net.
-        this._viewer.removeAttribute('skybox-image');
-        this._viewer.removeAttribute('skybox-height');
-        // Transparent background — no skybox means the page bg shows through;
-        // model-viewer uses the canvas alpha automatically when skybox-image is absent.
+        // Touch devices get a lighter setup: the inline script in index.html (right
+        // after <model-viewer>) already swapped in the 1K lighting map and the 4K
+        // backdrop before model-viewer started loading. The skybox is deliberately
+        // kept — the old code stripped it only because the 4K HDR cost ~130 MB of
+        // GPU memory; the 4K JPEG costs ~45 MB.
       }
       // Desktop: model-viewer fetches env_2k.hdr + sky_8k.jpg itself. The old
       // no-cors "warm-up" fetch was removed — it could not be reused by the
