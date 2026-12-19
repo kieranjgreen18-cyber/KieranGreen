@@ -149,7 +149,7 @@
 <section class="hero" id="top" aria-labelledby="hero-heading">
 
   <!-- post-processing needs the model-viewer-effects script and an import map for "three" (as in the page head) -->
-  <!-- needs: assets/images/env_2k.hdr (lighting), env_1k.hdr + sky_4k.jpg (touch devices), sky_8k.jpg (backdrop) -->
+  <!-- needs: assets/images/env_2k.hdr (lighting), env_1k.hdr + sky_4k.jpg (touch devices), sky_4k.jpg (backdrop) -->
   <model-viewer
     id="mini-viewer"
     src="assets/models/minisite.glb"
@@ -157,7 +157,7 @@
     camera-controls
     disable-pan
     environment-image="assets/images/env_2k.hdr"
-    skybox-image="assets/images/sky_8k.jpg"
+    skybox-image="assets/images/sky_4k.jpg"
     skybox-height="3.265m"
     camera-orbit="168.28deg 90.5deg 15.55m"
     camera-target="2.603m 1.512m 2.316m"
@@ -187,7 +187,7 @@
   <script>
     // Touch devices: 1K lighting map, 4K backdrop (~1.4 MB, ~45 MB of GPU memory) and no SSAO.
     // Runs synchronously while the page is still parsing — before model-viewer's module
-    // script upgrades the element — so phones never download the 2K map or the 8K backdrop.
+    // script upgrades the element — so phones never download the 2K map or the 4k backdrop.
     (function () {
       var v = document.getElementById('mini-viewer');
       if (!v || !window.matchMedia('(pointer: coarse)').matches) return;
