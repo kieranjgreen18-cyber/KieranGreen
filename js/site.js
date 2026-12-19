@@ -785,9 +785,11 @@ class Hero3DContainer {
     // uploads, image decodes, tab switches) never count. Lower _FPS_MIN or raise
     // _FPS_BAD_MS to make the 3D model stick around on slower devices; set
     // _FPS_MIN = 0 to disable the fallback entirely.
-    this._FPS_GRACE_MS    = this._isMobile ? 6000 : 4000;  // settle time AFTER the model + lighting have loaded
-    this._FPS_MIN         = this._isMobile ? 10 : 15;      // fps (was 18 on mobile; desktop used long-task strikes)
-    this._FPS_BAD_MS      = this._isMobile ? 8000 : 6000;  // how long it must stay below _FPS_MIN
+    this._FPS_GRACE_MS    = this._isMobile ? 8000 : 5000;   // settle time AFTER the model + lighting have loaded
+    this._FPS_MIN         = this._isMobile ? 8 : 12;        // fps (originally 18 on mobile; desktop used long-task strikes)
+    this._FPS_BAD_MS      = this._isMobile ? 12000 : 10000; // how long it must stay below _FPS_MIN
+    this._FPS_RESUME_MS   = 6000;   // extra settle time after the device/tab wakes (sleep, screen lock, tab switch)
+    this._fpsRestoreTried = false;  // the 3D view gets ONE automatic second chance after a wake
     this._FPS_HITCH_MS    = 250;                           // frames longer than this are one-off hitches and are ignored...
     this._FPS_HITCH_RUN   = 6;                             // ...unless this many arrive back-to-back (then it's genuinely slow)
     this._fpsSmoothDt     = 0;   // exponentially smoothed frame time (ms)
@@ -814,6 +816,8 @@ class Hero3DContainer {
     this._onViewerError        = this._onViewerError.bind(this);
     this._onViewerLoad         = this._onViewerLoad.bind(this);
     this._onViewerEnvChange    = this._onViewerEnvChange.bind(this);
+    this._onVisibilityChange   = this._onVisibilityChange.bind(this);
+    this._onResume             = this._onResume.bind(this);
     this._onMouseDown          = this._onMouseDown.bind(this);
     this._onMouseUp            = this._onMouseUp.bind(this);
     this._onMouseLeave         = this._onMouseLeave.bind(this);
@@ -881,6 +885,12 @@ class Hero3DContainer {
       this._viewer.addEventListener('error',         this._onViewerError);
       this._viewer.addEventListener('load',          this._onViewerLoad);
       this._viewer.addEventListener('environment-change', this._onViewerEnvChange);
+      // Sleep / screen-lock / tab-switch recovery: the GPU and the rAF clock both
+      // stall while the device is asleep, and the first seconds after waking are
+      // slow while textures are re-uploaded. That must never read as "bad device".
+      document.addEventListener('visibilitychange', this._onVisibilityChange);
+      document.addEventListener('resume', this._onResume);   // Page Lifecycle: frozen tab thawed
+      window.addEventListener('pageshow', (e) => { if (e.persisted) this._onResume(); });
       this._viewer.addEventListener('mousedown',     this._onMouseDown);
       this._viewer.addEventListener('mouseup',       this._onMouseUp);
       this._viewer.addEventListener('mouseleave',    this._onMouseLeave);
@@ -996,6 +1006,39 @@ class Hero3DContainer {
     this._fpsDegrade();
   }
 
+  _onVisibilityChange() {
+    if (document.hidden) { this._stopMobileFpsTick(); return; }
+    this._onResume();
+  }
+
+  /** Device / tab woke up. Restart the settle window, and give a previously
+   *  degraded hero ONE chance to bring the 3D model back. */
+  _onResume() {
+    if (!this._active) return;
+    if (this._fpsDegraded) { this._fpsRestore(); return; }
+    if (!this._fpsViewerLoaded) return;
+    this._fpsReadyAt = performance.now() + this._FPS_RESUME_MS;
+    this._fpsSmoothDt = 0; this._fpsBadSince = 0; this._fpsHitchRun = 0;
+    this._stopMobileFpsTick();
+    this._startMobileFpsTick();
+  }
+
+  /** Undo _fpsDegrade() — once per page load, and only after a wake. */
+  _fpsRestore() {
+    if (!this._fpsDegraded || this._fpsRestoreTried || !this._viewer) return;
+    this._fpsRestoreTried = true;
+    this._fpsDegraded     = false;
+    this._fpsViewerLoaded = false;   // the 'load' event will restart the monitor
+    if (this._fpsFallbackEl) this._fpsFallbackEl.style.display = 'none';
+    if (this._modelLabel) this._modelLabel.style.display = '';
+    if (this._modelHint)  this._modelHint.style.display  = '';
+    const m360 = this._root?.querySelector('#hero-mobile-360');
+    if (m360) m360.style.display = '';
+    this._viewer.addEventListener('camera-change', this._onViewerCameraChange);
+    this._viewer.style.display = '';
+    try { this._viewer.src = 'assets/models/minisite.glb'; } catch(e) { /* non-fatal */ }
+  }
+
   /** Lighting / backdrop finished loading — restart the settle window so the
    *  GPU texture upload isn't judged as poor rendering performance. */
   _onViewerEnvChange() {
@@ -1087,6 +1130,14 @@ class Hero3DContainer {
 
     const dt = ts - (this._fpsMobileLastTs || ts);
     this._fpsMobileLastTs = ts;
+    if (dt > 1500) {
+      // The frame clock stalled for >1.5 s with no visibility event (laptop lid,
+      // OS sleep, devtools pause…). Treat it exactly like a wake-up.
+      this._fpsReadyAt = ts + this._FPS_RESUME_MS;
+      this._fpsSmoothDt = 0; this._fpsBadSince = 0; this._fpsHitchRun = 0;
+      this._fpsMobileRafId = requestAnimationFrame(this._fpsMobileTick);
+      return;
+    }
     const settleFrom = Math.max(this._fpsEnterTime, this._fpsReadyAt);
 
     if (document.hidden || ts - settleFrom < this._FPS_GRACE_MS || dt <= 0) {
