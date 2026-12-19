@@ -149,7 +149,7 @@
 <section class="hero" id="top" aria-labelledby="hero-heading">
 
   <!-- post-processing needs the model-viewer-effects script and an import map for "three" (as in the page head) -->
-  <!-- needs: assets/images/env_2k.hdr (lighting), env_1k.hdr (touch devices), sky_8k.jpg (backdrop) -->
+  <!-- needs: assets/images/env_2k.hdr (lighting), env_1k.hdr + sky_4k.jpg (touch devices), sky_8k.jpg (backdrop) -->
   <model-viewer
     id="mini-viewer"
     src="assets/models/minisite.glb"
@@ -185,15 +185,14 @@
     </effect-composer>
   </model-viewer>
   <script>
-    // Touch devices: 1K lighting map, no skybox, no SSAO. Runs synchronously while the
-    // page is still parsing — before model-viewer's module script upgrades the element —
-    // so phones never download the 2K map or the 8K backdrop.
+    // Touch devices: 1K lighting map, 4K backdrop (~1.4 MB, ~45 MB of GPU memory) and no SSAO.
+    // Runs synchronously while the page is still parsing — before model-viewer's module
+    // script upgrades the element — so phones never download the 2K map or the 8K backdrop.
     (function () {
       var v = document.getElementById('mini-viewer');
       if (!v || !window.matchMedia('(pointer: coarse)').matches) return;
       v.setAttribute('environment-image', 'assets/images/env_1k.hdr');
-      v.removeAttribute('skybox-image');
-      v.removeAttribute('skybox-height');
+      v.setAttribute('skybox-image', 'assets/images/sky_4k.jpg');
       var ssao = v.querySelector('ssao-effect');
       if (ssao) ssao.remove();
     })();
