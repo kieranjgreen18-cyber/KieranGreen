@@ -159,13 +159,13 @@
     environment-image="assets/images/urban_street_04_4k.hdr"
     skybox-image="assets/images/urban_street_04_4k.hdr"
     skybox-height="3.265m"
-    camera-orbit="-165.94deg 90.11deg 16.371m"
-    camera-target="-0.175m 1.202m 1.611m"
-    field-of-view="22.5deg"
-    min-field-of-view="19.5deg"
-    max-field-of-view="25.5deg"
-    min-camera-orbit="auto 84.11deg 13.097m"
-    max-camera-orbit="auto 96.11deg 19.645m"
+    camera-orbit="98.86deg 90.49deg 17.665m"
+    camera-target="-0.272m 1.443m -0.007m"
+    field-of-view="14.61deg"
+    min-field-of-view="11.61deg"
+    max-field-of-view="17.61deg"
+    min-camera-orbit="auto 84.49deg 14.132m"
+    max-camera-orbit="auto 96.49deg 21.198m"
     orientation="0deg 0deg 69.68deg"
     exposure="1.2"
     shadow-intensity="2"
@@ -192,10 +192,10 @@
       const CONFIG = {
         selector: '#mini-viewer',   // which model-viewers to animate (a CSS selector)
         mode: 'cinematic',   // 'cinematic' or 'circle'
-        shot: 6,   // cinematic: seconds spent on each angle
-        pan: 18,   // cinematic: the most the camera drifts during a shot, in degrees
-        panSpeed: 5,   // cinematic: degrees per second the camera drifts (0 spreads the pan over the whole shot)
-        transition: 'cut',   // cinematic: 'cut' or 'glide' to the next angle
+        shot: 5.5,   // cinematic: seconds spent on each angle
+        pan: 4,   // cinematic: the most the camera drifts during a shot, in degrees
+        panSpeed: 4.5,   // cinematic: degrees per second the camera drifts (0 spreads the pan over the whole shot)
+        transition: 'glide',   // cinematic: 'cut' or 'glide' to the next angle
         speed: 3,   // circle: degrees per second
         hold: 1200,   // milliseconds to wait after a visitor lets go
         respectReducedMotion: true   // stay still for visitors who ask their device for less motion
@@ -306,7 +306,7 @@
     // Keeps the HDRI ground fixed in the world when the camera looks somewhere other than the car
     customElements.whenDefined("model-viewer").then(() => {
       const el = document.getElementById('mini-viewer');
-      const W = [11.7331, -2.9387];   // ground centre, relative to the camera focus (metres)
+      const W = [11.8295, -1.3207];   // ground centre, relative to the camera focus (metres)
       const key = Object.getOwnPropertySymbols(el).find(k => /^\$?scene$/.test(k.description || ''));
       const sc = key && el[key];
       if (!sc || typeof sc.updateTarget !== "function") return;
