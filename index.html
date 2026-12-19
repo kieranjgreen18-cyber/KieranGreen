@@ -149,15 +149,15 @@
 <section class="hero" id="top" aria-labelledby="hero-heading">
 
   <!-- post-processing needs the model-viewer-effects script and an import map for "three" (as in the page head) -->
-  <!-- needs: assets/images/urban_street_04_4k.hdr -->
+  <!-- needs: assets/images/env_2k.hdr (lighting), env_1k.hdr (touch devices), sky_8k.jpg (backdrop) -->
   <model-viewer
     id="mini-viewer"
     src="assets/models/minisite.glb"
     alt="Interactive 3D model of Mini Clubman JCW — drag to rotate"
     camera-controls
     disable-pan
-    environment-image="assets/images/urban_street_04_4k.hdr"
-    skybox-image="assets/images/urban_street_04_4k.hdr"
+    environment-image="assets/images/env_2k.hdr"
+    skybox-image="assets/images/sky_8k.jpg"
     skybox-height="3.265m"
     camera-orbit="168.28deg 90.5deg 15.55m"
     camera-target="2.603m 1.512m 2.316m"
@@ -184,6 +184,20 @@
       <color-grade-effect tonemapping="NEUTRAL"></color-grade-effect>
     </effect-composer>
   </model-viewer>
+  <script>
+    // Touch devices: 1K lighting map, no skybox, no SSAO. Runs synchronously while the
+    // page is still parsing — before model-viewer's module script upgrades the element —
+    // so phones never download the 2K map or the 8K backdrop.
+    (function () {
+      var v = document.getElementById('mini-viewer');
+      if (!v || !window.matchMedia('(pointer: coarse)').matches) return;
+      v.setAttribute('environment-image', 'assets/images/env_1k.hdr');
+      v.removeAttribute('skybox-image');
+      v.removeAttribute('skybox-height');
+      var ssao = v.querySelector('ssao-effect');
+      if (ssao) ssao.remove();
+    })();
+  </script>
   <script>
     // Studio auto-camera (cinematic)
     // The camera drifts slowly, then cuts to a new angle. Its height and distance stay as they are.
