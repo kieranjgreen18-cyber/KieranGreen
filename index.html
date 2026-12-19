@@ -77,7 +77,9 @@
      after font preloads so fonts win the initial bandwidth race on slow connections.
      The custom element will be defined well before the veil lifts and the hero is
      interactive. -->
-<script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.4.0/model-viewer.min.js"></script>
+<script type="importmap">{"imports":{"three":"data:text/javascript,export*from'https://cdn.jsdelivr.net/npm/three@0.183.2/build/three.module.min.js';export const LuminanceFormat=1024"}}</script>
+<script type="module" src="https://cdn.jsdelivr.net/npm/@google/model-viewer@4.4.0/dist/model-viewer-module.min.js"></script>
+<script type="module" src="https://cdn.jsdelivr.net/npm/@google/model-viewer-effects@1.5.0/dist/model-viewer-effects.min.js"></script>
 <!-- GLB preload: fetchpriority="low" so it queues behind fonts and stylesheet
      on the initial connection. The model-viewer script is deferred and the veil
      animation buys ~800 ms — plenty of time for the GLB to land without blocking
