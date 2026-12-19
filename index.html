@@ -146,29 +146,28 @@
 <main id="main-content">
 <section class="hero" id="top" aria-labelledby="hero-heading">
 
-   <!-- needs: assets/images/urban_street_04_4k.hdr -->
+  <!-- post-processing needs the model-viewer-effects script and an import map for "three" (as in the page head) -->
+  <!-- needs: assets/images/urban_street_04_4k.hdr -->
   <model-viewer
     id="mini-viewer"
-    src="assets/models/minisite.glb"
-    alt="Interactive 3D model of Kieran Green's Mini Clubman, fully surface modeled in Rhino 3D — drag to rotate"
+    src="assets/models/minisite_retextured(1)-bundle(2)-bundle(1)-bundle.glb"
+    alt="Interactive 3D model of minisite_retextured(1)-bundle(2)-bundle(1)-bundle — drag to rotate"
     camera-controls
-    auto-rotate
-    auto-rotate-delay="0"
-    rotation-per-second="3deg"
+    disable-pan
     environment-image="assets/images/urban_street_04_4k.hdr"
     skybox-image="assets/images/urban_street_04_4k.hdr"
     skybox-height="3.265m"
-    camera-orbit="-135.3deg 87.29deg 13.167m"
-    camera-target="1.242m 1.484m 8.753m"
-    field-of-view="28.5deg"
-    min-field-of-view="25.5deg"
-    max-field-of-view="31.5deg"
-    min-camera-orbit="auto 81.29deg 10.533m"
-    max-camera-orbit="auto 93.29deg 15.8m"
-    orientation="0deg 0deg -102.67deg"
+    camera-orbit="-165.94deg 90.11deg 16.371m"
+    camera-target="-0.175m 1.202m 1.611m"
+    field-of-view="22.5deg"
+    min-field-of-view="19.5deg"
+    max-field-of-view="25.5deg"
+    min-camera-orbit="auto 84.11deg 13.097m"
+    max-camera-orbit="auto 96.11deg 19.645m"
+    orientation="0deg 0deg 69.68deg"
     exposure="1.2"
-    shadow-intensity="2.5"
-    shadow-softness="1"
+    shadow-intensity="2"
+    shadow-softness="0.63"
     tone-mapping="neutral"
     interaction-prompt="none"
     ar
@@ -176,13 +175,348 @@
     loading="eager"
     reveal="auto"
     performance="high"
-  ></model-viewer>
+  >
+    <effect-composer render-mode="quality" msaa="4">
+      <ssao-effect strength="2"></ssao-effect>
+      <bloom-effect strength="0.64" threshold="0.47" radius="0.24"></bloom-effect>
+      <color-grade-effect tonemapping="NEUTRAL"></color-grade-effect>
+      <smaa-effect quality="high"></smaa-effect>
+    </effect-composer>
+  </model-viewer>
+  <script>
+    // Studio auto-camera (cinematic)
+    // The camera drifts slowly, then cuts to a new angle. Its height and distance stay as they are.
+    // It pauses while someone drags or zooms, then carries on from where they left it.
+    (() => {
+      const CONFIG = {
+        selector: '#mini-viewer',   // which model-viewers to animate (a CSS selector)
+        mode: 'cinematic',   // 'cinematic' or 'circle'
+        shot: 6,   // cinematic: seconds spent on each angle
+        pan: 18,   // cinematic: the most the camera drifts during a shot, in degrees
+        panSpeed: 5,   // cinematic: degrees per second the camera drifts (0 spreads the pan over the whole shot)
+        transition: 'cut',   // cinematic: 'cut' or 'glide' to the next angle
+        speed: 3,   // circle: degrees per second
+        hold: 1200,   // milliseconds to wait after a visitor lets go
+        respectReducedMotion: true   // stay still for visitors who ask their device for less motion
+      };
+
+      function studioAutoCamera(el, options) {
+        const cfg = Object.assign({
+          mode: 'cinematic',          // 'cinematic' (slow pans, then a new angle) or 'circle' (steady orbit)
+          speed: 6,                   // circle: degrees per second
+          shot: 6,                    // cinematic: seconds spent on each angle
+          pan: 12,                    // cinematic: the most the camera drifts during a shot, in degrees
+          panSpeed: 0,                // cinematic: degrees per second the camera drifts (0 = spread the pan over the whole shot)
+          transition: 'cut',          // cinematic: 'cut' or 'glide' to the next angle
+          hold: 1200,                 // milliseconds to wait after a visitor lets go
+          autoStart: true,            // start as soon as this runs
+          respectReducedMotion: true  // stay still for visitors who ask their device for less motion
+        }, options);
+        const GLIDE = 1600;           // milliseconds a glide between two angles takes
+        const rad = d => d * Math.PI / 180;
+        const ease = t => 0.5 - 0.5 * Math.cos(Math.PI * Math.min(1, Math.max(0, t)));
+        const calm = window.matchMedia ? matchMedia('(prefers-reduced-motion: reduce)') : null;
+        let on = false, raf = 0, last = 0, resumeAt = 0, down = false, seen = true, run = null, sent = '';
+      
+        // Reads the camera once per stretch of motion. Tilt and distance stay fixed from here on.
+        const begin = now => {
+          const o = el.getCameraOrbit();
+          run = { theta: o.theta, phi: o.phi, radius: o.radius, shotAt: now, anchor: o.theta, side: Math.random() < 0.5 ? -1 : 1, from: null };
+          sent = '';
+        };
+        const aim = (theta, jump) => {
+          const s = theta + 'rad ' + run.phi + 'rad ' + run.radius + 'm';
+          if (s === sent && !jump) return;
+          sent = s; el.cameraOrbit = s;
+          if (jump) el.jumpCameraToGoal();
+        };
+        const frame = now => {
+          raf = requestAnimationFrame(frame);
+          const dt = Math.min(now - last, 100) / 1000; last = now;
+          if (!el.loaded || !seen || down || now < resumeAt || !dt) return;
+          if (cfg.respectReducedMotion && calm && calm.matches) return;
+          if (!run) begin(now);
+          if (cfg.mode === 'circle') { run.theta += rad(cfg.speed) * dt; return aim(run.theta, false); }
+      
+          // cinematic: a slow drift (a little pan), then a new angle
+          const length = Math.max(1, cfg.shot) * 1000, drift = rad(cfg.pan);
+          let cut = false;
+          if (now - run.shotAt >= length) {
+            const end = run.anchor + run.side * drift;                       // where the drift finished
+            run.from = end;
+            run.anchor = end + rad(70 + Math.random() * 80) * (Math.random() < 0.5 ? -1 : 1);   // 70 to 150 degrees round
+            run.side = Math.random() < 0.5 ? -1 : 1;
+            run.shotAt = now;
+            cut = cfg.transition !== 'glide';
+          }
+          const t = (now - run.shotAt) / 1000;
+          let travel;
+          if (cfg.panSpeed > 0) {                                            // steady drift at panSpeed: eases in, then eases out at the pan limit
+            const v = rad(cfg.panSpeed), R = 1, land = drift - v * R / 2;
+            travel = t < R ? v * t * t / (2 * R) : v * (t - R / 2);
+            if (drift > v * R && travel > land) { const u = Math.min(R, t - (land / v + R / 2)); travel = land + v * (u - u * u / (2 * R)); }
+            travel = Math.min(travel, drift);
+          } else travel = drift * ease(t * 1000 / length);
+          let theta = run.anchor + run.side * travel;
+          if (run.from !== null && cfg.transition === 'glide') {
+            const g = Math.min(1, (now - run.shotAt) / GLIDE);
+            theta = run.from + (theta - run.from) * ease(g);
+            if (g >= 1) run.from = null;
+          }
+          aim(theta, cut);
+        };
+      
+        // A visitor touching the viewer pauses the motion. It carries on from wherever they left the camera.
+        const touch = () => { resumeAt = performance.now() + cfg.hold; run = null; };
+        el.addEventListener('camera-change', e => { if (e.detail && e.detail.source === 'user-interaction') touch(); });
+        el.addEventListener('pointerdown', () => { down = true; });
+        const up = () => { if (down) { down = false; touch(); } };
+        addEventListener('pointerup', up); addEventListener('pointercancel', up);
+        el.addEventListener('load', touch);                                  // a new model: start again from its own view
+        if ('IntersectionObserver' in window) new IntersectionObserver(list => { seen = list[list.length - 1].isIntersecting; }).observe(el);
+      
+        const api = {
+          start(mode) {
+            if (mode) cfg.mode = mode;
+            run = null; resumeAt = 0;
+            if (!on) { on = true; last = performance.now(); raf = requestAnimationFrame(frame); }
+          },
+          stop() { on = false; cancelAnimationFrame(raf); run = null; },
+          update(next) { if (next.mode && next.mode !== cfg.mode) run = null; Object.assign(cfg, next); },
+          interrupt: touch,
+          get running() { return on; },
+          get mode() { return cfg.mode; }
+        };
+        if (cfg.autoStart) api.start();
+        return api;
+      }
+
+      const run = () => document.querySelectorAll(CONFIG.selector).forEach(el => studioAutoCamera(el, CONFIG));
+      customElements.whenDefined('model-viewer').then(() => document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', run) : run());
+    })();
+  </script>
   <script>
     document.getElementById('mini-viewer').addEventListener('environment-change', e => {
       const v = e.target;
       setTimeout(() => v.setAttribute('max-camera-orbit', v.getAttribute('max-camera-orbit').trim() + (v.farToggle = v.farToggle ? '' : ' ')), 50);
     });
   </script>
+  <script>
+    // Keeps the HDRI ground fixed in the world when the camera looks somewhere other than the car
+    customElements.whenDefined("model-viewer").then(() => {
+      const el = document.getElementById('mini-viewer');
+      const W = [11.7331, -2.9387];   // ground centre, relative to the camera focus (metres)
+      const key = Object.getOwnPropertySymbols(el).find(k => /^\$?scene$/.test(k.description || ''));
+      const sc = key && el[key];
+      if (!sc || typeof sc.updateTarget !== "function") return;
+      const orig = sc.updateTarget.bind(sc);
+      sc.updateTarget = d => {
+        const r = orig(d), g = sc.groundedSkybox;
+        if (g) {
+          const a = sc.rotation.y, c = Math.cos(a), s = Math.sin(a), t = sc.target.position;
+          const x = -t.x + W[0] * c - W[1] * s, z = -t.z + W[0] * s + W[1] * c;
+          if (g.position.x !== x || g.position.z !== z) { g.position.set(x, g.position.y, z); sc.queueRender(); }
+        }
+        return r;
+      };
+      el.addEventListener('load', () => sc.updateTarget(0));
+    });
+  </script>
+  <script type="module">
+    // Depth of field: a custom pass added to the effect composer
+    const installDof = async function installDof(mv, cfg) {
+      const THREE = await import('three');
+      const VS = 'varying vec2 vUv;void main(){vUv=position.xy*0.5+0.5;gl_Position=vec4(position.xy,1.0,1.0);}';
+      const FS = [
+        'uniform sampler2D inputBuffer;uniform sampler2D depthBuffer;uniform vec2 texel;',
+        'uniform float near;uniform float far;uniform float focus;uniform float range;uniform float blur;uniform float boost;',
+        'varying vec2 vUv;',
+        'float dist(vec2 uv){float d=texture2D(depthBuffer,uv).r;return 2.0*near*far/(far+near-(2.0*d-1.0)*(far-near));}',
+        'float coc(float z){return clamp((abs(z-focus)-range)/max(focus,0.001)*2.0,0.0,1.0);}',
+        'void main(){',
+        '  vec4 c=texture2D(inputBuffer,vUv);float R=blur*coc(dist(vUv));',
+        '  if(R<0.5){gl_FragColor=c;return;}',
+        '  vec3 acc=c.rgb;float ws=1.0;',
+        '  for(int i=0;i<32;i++){',
+        '    float fi=float(i);float r=sqrt((fi+0.5)/32.0);float a=fi*2.39996323;',
+        '    vec2 uv=vUv+vec2(cos(a),sin(a))*r*R*texel;vec4 s=texture2D(inputBuffer,uv);',
+        '    float sc=blur*coc(dist(uv));float w=clamp(sc/max(r*R,1.0),0.0,1.0);',
+        '    w*=1.0+boost*pow(min(dot(s.rgb,vec3(0.2126,0.7152,0.0722)),2.0),2.0);',
+        '    acc+=s.rgb*w;ws+=w;}',
+        '  gl_FragColor=vec4(acc/ws,c.a);}'
+      ].join('\n');
+      const state = { ...cfg };
+      let Cls = null, pass = null, attached = null, stopped = false;
+      const innerOf = c => { for (const k of Reflect.ownKeys(c)) { const v = c[k]; if (v && Array.isArray(v.passes) && typeof v.addPass === 'function') return v; } return null; };
+      const make = inner => {
+        if (!Cls) {
+          const Base = Object.getPrototypeOf(inner.passes[0].constructor);   // postprocessing's Pass class, borrowed from the render pass
+          Cls = class extends Base {
+            constructor(owner) {
+              super('DofPass');
+              Object.defineProperty(this, 'needsDepthTexture', { value: true, writable: true, configurable: true });
+              this.owner = owner; this.sc = 1;
+              this.u = { inputBuffer: { value: null }, depthBuffer: { value: null }, texel: { value: new THREE.Vector2(1 / 1024, 1 / 1024) },
+                near: { value: 0.1 }, far: { value: 100 }, focus: { value: 1 }, range: { value: 0.1 }, blur: { value: 10 }, boost: { value: 0.5 } };
+              this.fullscreenMaterial = new THREE.ShaderMaterial({ uniforms: this.u, vertexShader: VS, fragmentShader: FS, depthWrite: false, depthTest: false, toneMapped: false });
+              this.refresh();
+            }
+            setDepthTexture(t) { this.u.depthBuffer.value = t; }
+            setSize(w, h) { this.u.texel.value.set(1 / w, 1 / h); this.sc = h / 900; this.refresh(); }
+            refresh() { const u = this.u; u.focus.value = state.focus; u.range.value = state.range; u.blur.value = state.blur * 28 * this.sc; u.boost.value = state.boost; }
+            render(r, inB, outB) {
+              const u = this.u, cam = this.owner.camera;
+              u.inputBuffer.value = inB.texture;
+              if (cam) { u.near.value = cam.near; u.far.value = cam.far; }
+              r.setRenderTarget(this.renderToScreen ? null : outB);
+              r.render(this.scene, this.camera);
+            }
+          };
+        }
+        pass = new Cls(inner);
+      };
+      return {
+        set(c) { Object.assign(state, c); if (pass) pass.refresh(); },
+        // (re)add the pass to the current <effect-composer>; waits for the composer to finish starting up
+        attach() {
+          let tries = 0;
+          const tick = () => {
+            if (stopped) return;
+            const comp = mv.querySelector('effect-composer'), inner = comp && innerOf(comp);
+            if (inner && inner.passes.length && typeof comp.addPass === 'function') {
+              if (attached === comp) return;
+              try { make(inner); comp.addPass(pass, false, false); attached = comp; }
+              catch (e) { console.warn('[dof]', e); }
+              return;
+            }
+            if (++tries < 300) requestAnimationFrame(tick); else console.warn('[dof] effect-composer not found');
+          };
+          tick();
+        },
+        detach() {
+          const comp = attached; attached = null;
+          if (comp && pass) { try { comp.removePass(pass, true); } catch (e) { /* composer already gone */ } }
+          pass = null;
+        }
+      };
+    };
+    const dof = await installDof(document.getElementById("mini-viewer"), {"focus":0.05,"range":100,"blur":0.12,"boost":3});
+    dof.attach();
+  </script>
+
+  <script>
+// Studio auto-camera (cinematic)
+// The camera drifts slowly, then cuts to a new angle. Its height and distance stay as they are.
+// It pauses while someone drags or zooms, then carries on from where they left it.
+(() => {
+  const CONFIG = {
+    selector: 'model-viewer',   // which model-viewers to animate (a CSS selector)
+    mode: 'cinematic',   // 'cinematic' or 'circle'
+    shot: 6,   // cinematic: seconds spent on each angle
+    pan: 18,   // cinematic: the most the camera drifts during a shot, in degrees
+    panSpeed: 5,   // cinematic: degrees per second the camera drifts (0 spreads the pan over the whole shot)
+    transition: 'cut',   // cinematic: 'cut' or 'glide' to the next angle
+    speed: 3,   // circle: degrees per second
+    hold: 1200,   // milliseconds to wait after a visitor lets go
+    respectReducedMotion: true   // stay still for visitors who ask their device for less motion
+  };
+
+  function studioAutoCamera(el, options) {
+    const cfg = Object.assign({
+      mode: 'cinematic',          // 'cinematic' (slow pans, then a new angle) or 'circle' (steady orbit)
+      speed: 6,                   // circle: degrees per second
+      shot: 6,                    // cinematic: seconds spent on each angle
+      pan: 12,                    // cinematic: the most the camera drifts during a shot, in degrees
+      panSpeed: 0,                // cinematic: degrees per second the camera drifts (0 = spread the pan over the whole shot)
+      transition: 'cut',          // cinematic: 'cut' or 'glide' to the next angle
+      hold: 1200,                 // milliseconds to wait after a visitor lets go
+      autoStart: true,            // start as soon as this runs
+      respectReducedMotion: true  // stay still for visitors who ask their device for less motion
+    }, options);
+    const GLIDE = 1600;           // milliseconds a glide between two angles takes
+    const rad = d => d * Math.PI / 180;
+    const ease = t => 0.5 - 0.5 * Math.cos(Math.PI * Math.min(1, Math.max(0, t)));
+    const calm = window.matchMedia ? matchMedia('(prefers-reduced-motion: reduce)') : null;
+    let on = false, raf = 0, last = 0, resumeAt = 0, down = false, seen = true, run = null, sent = '';
+  
+    // Reads the camera once per stretch of motion. Tilt and distance stay fixed from here on.
+    const begin = now => {
+      const o = el.getCameraOrbit();
+      run = { theta: o.theta, phi: o.phi, radius: o.radius, shotAt: now, anchor: o.theta, side: Math.random() < 0.5 ? -1 : 1, from: null };
+      sent = '';
+    };
+    const aim = (theta, jump) => {
+      const s = theta + 'rad ' + run.phi + 'rad ' + run.radius + 'm';
+      if (s === sent && !jump) return;
+      sent = s; el.cameraOrbit = s;
+      if (jump) el.jumpCameraToGoal();
+    };
+    const frame = now => {
+      raf = requestAnimationFrame(frame);
+      const dt = Math.min(now - last, 100) / 1000; last = now;
+      if (!el.loaded || !seen || down || now < resumeAt || !dt) return;
+      if (cfg.respectReducedMotion && calm && calm.matches) return;
+      if (!run) begin(now);
+      if (cfg.mode === 'circle') { run.theta += rad(cfg.speed) * dt; return aim(run.theta, false); }
+  
+      // cinematic: a slow drift (a little pan), then a new angle
+      const length = Math.max(1, cfg.shot) * 1000, drift = rad(cfg.pan);
+      let cut = false;
+      if (now - run.shotAt >= length) {
+        const end = run.anchor + run.side * drift;                       // where the drift finished
+        run.from = end;
+        run.anchor = end + rad(70 + Math.random() * 80) * (Math.random() < 0.5 ? -1 : 1);   // 70 to 150 degrees round
+        run.side = Math.random() < 0.5 ? -1 : 1;
+        run.shotAt = now;
+        cut = cfg.transition !== 'glide';
+      }
+      const t = (now - run.shotAt) / 1000;
+      let travel;
+      if (cfg.panSpeed > 0) {                                            // steady drift at panSpeed: eases in, then eases out at the pan limit
+        const v = rad(cfg.panSpeed), R = 1, land = drift - v * R / 2;
+        travel = t < R ? v * t * t / (2 * R) : v * (t - R / 2);
+        if (drift > v * R && travel > land) { const u = Math.min(R, t - (land / v + R / 2)); travel = land + v * (u - u * u / (2 * R)); }
+        travel = Math.min(travel, drift);
+      } else travel = drift * ease(t * 1000 / length);
+      let theta = run.anchor + run.side * travel;
+      if (run.from !== null && cfg.transition === 'glide') {
+        const g = Math.min(1, (now - run.shotAt) / GLIDE);
+        theta = run.from + (theta - run.from) * ease(g);
+        if (g >= 1) run.from = null;
+      }
+      aim(theta, cut);
+    };
+  
+    // A visitor touching the viewer pauses the motion. It carries on from wherever they left the camera.
+    const touch = () => { resumeAt = performance.now() + cfg.hold; run = null; };
+    el.addEventListener('camera-change', e => { if (e.detail && e.detail.source === 'user-interaction') touch(); });
+    el.addEventListener('pointerdown', () => { down = true; });
+    const up = () => { if (down) { down = false; touch(); } };
+    addEventListener('pointerup', up); addEventListener('pointercancel', up);
+    el.addEventListener('load', touch);                                  // a new model: start again from its own view
+    if ('IntersectionObserver' in window) new IntersectionObserver(list => { seen = list[list.length - 1].isIntersecting; }).observe(el);
+  
+    const api = {
+      start(mode) {
+        if (mode) cfg.mode = mode;
+        run = null; resumeAt = 0;
+        if (!on) { on = true; last = performance.now(); raf = requestAnimationFrame(frame); }
+      },
+      stop() { on = false; cancelAnimationFrame(raf); run = null; },
+      update(next) { if (next.mode && next.mode !== cfg.mode) run = null; Object.assign(cfg, next); },
+      interrupt: touch,
+      get running() { return on; },
+      get mode() { return cfg.mode; }
+    };
+    if (cfg.autoStart) api.start();
+    return api;
+  }
+
+  const run = () => document.querySelectorAll(CONFIG.selector).forEach(el => studioAutoCamera(el, CONFIG));
+  customElements.whenDefined('model-viewer').then(() => document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', run) : run());
+})();
+</script>
+
 
   <div class="hero-vignette" aria-hidden="true"></div>
 
