@@ -779,23 +779,32 @@ class Hero3DContainer {
 
     this._isMobile        = window.matchMedia('(pointer: coarse)').matches;
 
-    // Shared
-    this._FPS_GRACE_MS    = this._isMobile ? 10000 : 4000; // ms after enter() before checks begin
+    // ── Static-fallback thresholds — tune these ─────────────────────────
+    // The hero swaps to the static image only if the SMOOTHED frame rate stays
+    // below _FPS_MIN continuously for _FPS_BAD_MS. One-off hitches (texture
+    // uploads, image decodes, tab switches) never count. Lower _FPS_MIN or raise
+    // _FPS_BAD_MS to make the 3D model stick around on slower devices; set
+    // _FPS_MIN = 0 to disable the fallback entirely.
+    this._FPS_GRACE_MS    = this._isMobile ? 6000 : 4000;  // settle time AFTER the model + lighting have loaded
+    this._FPS_MIN         = this._isMobile ? 10 : 15;      // fps (was 18 on mobile; desktop used long-task strikes)
+    this._FPS_BAD_MS      = this._isMobile ? 8000 : 6000;  // how long it must stay below _FPS_MIN
+    this._FPS_HITCH_MS    = 250;                           // frames longer than this are one-off hitches and are ignored...
+    this._FPS_HITCH_RUN   = 6;                             // ...unless this many arrive back-to-back (then it's genuinely slow)
+    this._fpsSmoothDt     = 0;   // exponentially smoothed frame time (ms)
+    this._fpsBadSince     = 0;   // timestamp when smoothed fps first dropped below _FPS_MIN
+    this._fpsHitchRun     = 0;   // consecutive hitch frames
+    this._fpsReadyAt      = 0;   // when the model / environment last finished loading
     this._fpsEnterTime    = 0;
     this._fpsDegraded     = false;
     this._fpsViewerLoaded = false;
     this._fpsFallbackEl   = null;
 
-    // Desktop (longtask) path
-    this._FPS_STRIKE_COUNT= 3;
-    this._fpsStrikes      = 0;
+    // Legacy longtask observer (no longer used — see _fpsMeasure). Kept so
+    // _stopFpsObserver() stays a harmless no-op.
     this._fpsObserver     = null;
 
-    // Mobile (rAF FPS) path
-    this._FPS_MOBILE_MIN       = 18;  // fps; below this is unusably choppy
-    this._FPS_MOBILE_BAD_FRAMES= 45;  // consecutive sub-min frames before degrading (~2.5s at 18fps)
+    // rAF frame-timing loop (all platforms)
     this._fpsMobileRafId       = 0;   // cancelAnimationFrame handle
-    this._fpsMobileBadCount    = 0;   // consecutive low-fps frame counter
     this._fpsMobileLastTs      = 0;   // timestamp of previous rAF tick
 
     this._fpsMeasure      = this._fpsMeasure.bind(this);
@@ -804,6 +813,7 @@ class Hero3DContainer {
     this._onViewerCameraChange = this._onViewerCameraChange.bind(this);
     this._onViewerError        = this._onViewerError.bind(this);
     this._onViewerLoad         = this._onViewerLoad.bind(this);
+    this._onViewerEnvChange    = this._onViewerEnvChange.bind(this);
     this._onMouseDown          = this._onMouseDown.bind(this);
     this._onMouseUp            = this._onMouseUp.bind(this);
     this._onMouseLeave         = this._onMouseLeave.bind(this);
@@ -830,24 +840,19 @@ class Hero3DContainer {
 
       if (isMobile) {
         // ── Mobile memory optimisations ────────────────────────────────
-        // Strip the 4K HDRI skybox — it loads into GPU VRAM alongside the
-        // GLB, doubling texture memory use. The orbit is top-down (84–98°)
-        // so the panorama is barely visible anyway. environment-image="neutral"
-        // still provides PBR lighting; no visual quality loss.
+        // No skybox on touch devices — the 8K backdrop would cost ~150 MB of
+        // GPU memory. The inline script in index.html (right after <model-viewer>)
+        // already swapped environment-image to the 1K lighting map and removed
+        // skybox-image before model-viewer started loading; these calls are a
+        // harmless safety net.
         this._viewer.removeAttribute('skybox-image');
         this._viewer.removeAttribute('skybox-height');
         // Transparent background — no skybox means the page bg shows through;
         // model-viewer uses the canvas alpha automatically when skybox-image is absent.
-      } else {
-        // ── Desktop: warm the HDRI cache opportunistically ────────────
-        // Low-priority fetch — won't block fonts or stylesheet.
-        const hdr = this._viewer.getAttribute('skybox-image');
-        if (hdr) {
-          try {
-            fetch(hdr, { mode: 'no-cors', priority: 'low' }).catch(() => {});
-          } catch (e) { /* ignore — purely opportunistic */ }
-        }
       }
+      // Desktop: model-viewer fetches env_2k.hdr + sky_8k.jpg itself. The old
+      // no-cors "warm-up" fetch was removed — it could not be reused by the
+      // CORS request model-viewer makes, so it risked a duplicate download.
     }
 
     // ── Custom AR button ─────────────────────────────────────────────────────
@@ -875,6 +880,7 @@ class Hero3DContainer {
       this._viewer.addEventListener('camera-change', this._onViewerCameraChange);
       this._viewer.addEventListener('error',         this._onViewerError);
       this._viewer.addEventListener('load',          this._onViewerLoad);
+      this._viewer.addEventListener('environment-change', this._onViewerEnvChange);
       this._viewer.addEventListener('mousedown',     this._onMouseDown);
       this._viewer.addEventListener('mouseup',       this._onMouseUp);
       this._viewer.addEventListener('mouseleave',    this._onMouseLeave);
@@ -918,8 +924,9 @@ class Hero3DContainer {
     }
     // Start (or restart) the performance monitor for this visit.
     // Reset counters on re-entry so stale strikes from a previous visit don't carry over.
-    this._fpsStrikes          = 0;
-    this._fpsMobileBadCount   = 0;
+    this._fpsSmoothDt         = 0;
+    this._fpsBadSince         = 0;
+    this._fpsHitchRun         = 0;
     this._fpsMobileLastTs     = 0;
     this._fpsEnterTime        = performance.now();
     this._stopFpsObserver();
@@ -989,8 +996,15 @@ class Hero3DContainer {
     this._fpsDegrade();
   }
 
+  /** Lighting / backdrop finished loading — restart the settle window so the
+   *  GPU texture upload isn't judged as poor rendering performance. */
+  _onViewerEnvChange() {
+    this._fpsReadyAt = performance.now();
+  }
+
   async _onViewerLoad() {
     this._fpsViewerLoaded = true;
+    this._fpsReadyAt = performance.now();
     try { await this._viewer.updateComplete; } catch(e) { /* non-fatal */ }
     this._viewer.jumpCameraToGoal();
     // Open the dismiss gate after the fadeUp animation has had time to play
@@ -1006,11 +1020,11 @@ class Hero3DContainer {
     }, 18000);
     // GLB Keyshot materials are used as-is — no JS overrides applied.
 
-    // Mobile: now that the model is confirmed loaded, start the rAF FPS
-    // monitor. We waited until here rather than enter() because WebGL init
+    // Now that the model is confirmed loaded, start the rAF FPS monitor (all
+    // platforms). We waited until here rather than enter() because WebGL init
     // and GLB decode produce legitimate long frames that should not count
     // against the device — we only measure rendering performance.
-    if (this._isMobile && !this._fpsDegraded) this._startMobileFpsTick();
+    if (!this._fpsDegraded) this._startMobileFpsTick();
   }
 
   _onMouseDown()   { this._viewer?.removeAttribute('auto-rotate'); }
@@ -1049,45 +1063,13 @@ class Hero3DContainer {
    */
   _fpsMeasure() {
     if (this._fpsDegraded) return;
-
-    if (this._isMobile) {
-      // Mobile path — real FPS via rAF. Only start once the model has loaded
-      // (we wait for _fpsViewerLoaded to be set by _onViewerLoad), so we
-      // don't accidentally count the heavy WebGL init frames.
-      // _startMobileFpsTick() is idempotent (guarded by _fpsMobileRafId).
-      if (this._fpsViewerLoaded) this._startMobileFpsTick();
-      // If the model hasn't loaded yet, _onViewerLoad calls _startMobileFpsTick()
-      // directly once the load event fires, so nothing is missed.
-    } else {
-      // Desktop path — PerformanceObserver longtask
-      if (this._fpsObserver) return;
-      if (!window.PerformanceObserver) return;
-
-      this._fpsObserver = new PerformanceObserver(list => {
-        if (!this._active || this._fpsDegraded) return;
-        const sinceEnter = performance.now() - this._fpsEnterTime;
-        if (sinceEnter < this._FPS_GRACE_MS) return;
-
-        for (const entry of list.getEntries()) {
-          if (entry.duration >= 50) {
-            this._fpsStrikes++;
-            if (this._fpsStrikes >= this._FPS_STRIKE_COUNT) {
-              this._stopFpsObserver();
-              this._fpsDegrade();
-              return;
-            }
-          } else {
-            this._fpsStrikes = 0;
-          }
-        }
-      });
-
-      try {
-        this._fpsObserver.observe({ type: 'longtask', buffered: false });
-      } catch(e) {
-        this._fpsObserver = null;
-      }
-    }
+    // One rAF-based monitor for every platform. The old desktop path counted
+    // PerformanceObserver 'longtask' entries, but its "consecutive" counter could
+    // never reset (long tasks are by definition >= 50 ms), so any three stray long
+    // tasks over a whole visit — image decodes, texture uploads, the YouTube
+    // iframe — triggered the static fallback even on fast machines.
+    // If the model hasn't loaded yet, _onViewerLoad starts the tick itself.
+    if (this._fpsViewerLoaded) this._startMobileFpsTick();
   }
 
   /** Start the mobile rAF FPS tick loop (idempotent). */
@@ -1098,25 +1080,39 @@ class Hero3DContainer {
     this._fpsMobileRafId    = requestAnimationFrame(this._fpsMobileTick);
   }
 
-  /** Single rAF tick for mobile FPS measurement. */
+  /** Single rAF tick of the frame-rate monitor (all platforms). */
   _fpsMobileTick(ts) {
     this._fpsMobileRafId = 0; // will be re-armed below unless stopping
     if (!this._active || this._fpsDegraded) return; // don't re-arm
 
-    const sinceEnter = ts - this._fpsEnterTime;
-    const dt         = ts - (this._fpsMobileLastTs || ts);
+    const dt = ts - (this._fpsMobileLastTs || ts);
     this._fpsMobileLastTs = ts;
+    const settleFrom = Math.max(this._fpsEnterTime, this._fpsReadyAt);
 
-    if (sinceEnter >= this._FPS_GRACE_MS && dt > 0) {
-      const fps = 1000 / dt;
-      if (fps < this._FPS_MOBILE_MIN) {
-        this._fpsMobileBadCount++;
-        if (this._fpsMobileBadCount >= this._FPS_MOBILE_BAD_FRAMES) {
-          this._fpsDegrade();
-          return; // don't re-arm
-        }
+    if (document.hidden || ts - settleFrom < this._FPS_GRACE_MS || dt <= 0) {
+      // Hidden tab, or still settling after load / environment change / re-entry.
+      this._fpsSmoothDt = 0; this._fpsBadSince = 0; this._fpsHitchRun = 0;
+    } else {
+      let count = true;
+      if (dt >= this._FPS_HITCH_MS) {
+        // A single very long frame is a hitch (decode, GC, upload), not a trend.
+        this._fpsHitchRun++;
+        if (this._fpsHitchRun < this._FPS_HITCH_RUN) count = false;
       } else {
-        this._fpsMobileBadCount = 0; // reset on any good frame
+        this._fpsHitchRun = 0;
+      }
+      if (count) {
+        this._fpsSmoothDt = this._fpsSmoothDt ? this._fpsSmoothDt * 0.9 + dt * 0.1 : dt;
+        const fps = 1000 / this._fpsSmoothDt;
+        if (fps < this._FPS_MIN) {
+          if (!this._fpsBadSince) this._fpsBadSince = ts;
+          else if (ts - this._fpsBadSince >= this._FPS_BAD_MS) {
+            this._fpsDegrade();
+            return; // don't re-arm
+          }
+        } else {
+          this._fpsBadSince = 0; // recovered
+        }
       }
     }
 
@@ -1124,7 +1120,7 @@ class Hero3DContainer {
     this._fpsMobileRafId = requestAnimationFrame(this._fpsMobileTick);
   }
 
-  /** Cancel the mobile rAF tick loop. */
+  /** Cancel the rAF tick loop. */
   _stopMobileFpsTick() {
     if (this._fpsMobileRafId) {
       cancelAnimationFrame(this._fpsMobileRafId);
