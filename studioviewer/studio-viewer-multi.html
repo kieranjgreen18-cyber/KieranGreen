@@ -1537,15 +1537,22 @@ initPreload();
 #shot-clear{background:none;border:0;padding:0 0 0 8px;color:var(--ui-muted);cursor:pointer;font:700 9px var(--f-body);letter-spacing:var(--ls-stencil);text-transform:uppercase}
 #shot-clear:hover:not(:disabled){color:var(--ui-text)}
 #shot-clear:disabled{opacity:.35;cursor:default}
+#rot-panel [hidden]{display:none!important}
 #shot-list{display:grid;gap:4px;max-height:176px;overflow:auto;margin-bottom:8px}
-#shot-list .sr{display:flex;align-items:center;gap:8px;min-height:32px;padding:0 4px 0 8px;border:1px solid var(--ui-border);border-radius:var(--r)}
-#shot-list .sr:hover{background:rgba(91,160,164,.12)}
-#shot-list .go{flex:1;min-width:0;display:flex;align-items:center;justify-content:space-between;gap:8px;height:30px;padding:0;background:none;border:0;color:var(--ui-text);font:11px var(--f-body);text-align:left;cursor:pointer}
-#shot-list .go span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#shot-list .go small{flex:none;color:var(--ui-muted);font-size:10px;font-variant-numeric:tabular-nums}
+#shot-list .sr{display:flex;align-items:center;gap:8px;min-height:32px;padding:0 4px 0 8px;border:1px solid transparent;border-radius:var(--r);font-size:11px;cursor:pointer;transition:background .15s,border-color .15s}
+#shot-list .sr:hover{background:rgba(128,128,128,.08)}
+#shot-list .sr.sel{background:rgba(91,160,164,.12);border-color:rgba(91,160,164,.35)}
+#shot-list .sr:focus-visible{outline:2px solid var(--c-accent);outline-offset:-2px}
+#shot-list .sr b{flex:1;min-width:0;font-weight:400;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#shot-list .sr em{flex:none;font-style:normal;color:var(--ui-muted);font-size:10px;font-variant-numeric:tabular-nums}
 #shot-list .rm{flex:none;width:24px;height:24px;display:flex;align-items:center;justify-content:center;background:none;border:0;border-radius:4px;color:var(--ui-muted);cursor:pointer;font:14px/1 var(--f-body)}
 #shot-list .rm:hover{color:var(--ui-text);background:rgba(128,128,128,.15)}
 #shot-list .none{font-size:10px;line-height:1.4;color:var(--ui-muted)}
+#shot-edit{margin-bottom:8px}
+#shot-edit .sf{display:grid;grid-template-columns:96px 1fr;gap:8px;align-items:center;margin-bottom:8px;font-size:10px;color:var(--ui-muted)}
+#shot-edit input{width:100%;height:32px;box-sizing:border-box;padding:0 8px;background:transparent;border:1px solid var(--ui-border);color:var(--ui-text);font:11px var(--f-body);font-variant-numeric:tabular-nums}
+#shot-edit input:focus{outline:0;border-color:var(--c-accent)}
+#shot-edit .mx-hint{margin:0 0 8px}
 #rot-panel .rn input[type=range]{margin:0}
 #rot-panel .mx-hint{margin:8px 0 0}
 #rot-go{width:100%;padding:8px;display:flex;align-items:center;justify-content:center;gap:6px;background:rgba(91,160,164,.10);border:1px solid rgba(91,160,164,.28);font:700 10px var(--f-meta);letter-spacing:var(--ls-stencil);text-transform:uppercase;color:var(--c-accent);cursor:pointer;transition:background var(--dur-fast),border-color var(--dur-fast)}
@@ -1567,12 +1574,13 @@ initPreload();
   <span class="paint-label">Between angles</span>
   <div class="row"><button class="icon-btn chip active" id="rot-cut" type="button">Cut</button><button class="icon-btn chip" id="rot-glide" type="button">Glide</button></div></div>
  <div class="paint-group" data-for="cinematic"><span class="paint-label shot-head">Shots<button type="button" id="shot-clear" title="Remove every shot">Clear</button></span>
-  <div id="shot-list" role="list"></div>
+  <div id="shot-list" role="listbox" aria-label="Shots"></div>
+  <div id="shot-edit"></div>
   <div class="row"><button class="icon-btn chip" id="shot-add" type="button" title="Save the camera as it is now (angle, height, distance and lens) as a shot">Add current view</button><button class="icon-btn chip" id="shot-classic" type="button" title="Add front three-quarter, side, rear three-quarter and a low front shot, measured from the car's nose">Classic set</button></div></div>
  <div class="paint-group" data-for="cinematic"><span class="paint-label">Play shots</span>
   <div class="row"><button class="icon-btn chip active" id="shot-seq" type="button">In order</button><button class="icon-btn chip" id="shot-shuf" type="button">Shuffle</button></div></div>
- <div class="paint-group" data-for="cinematic"><span class="paint-label">Classic set from the car's</span>
-  <div class="row"><button class="icon-btn chip active" id="shot-right" type="button">Right side</button><button class="icon-btn chip" id="shot-left" type="button">Left side</button></div></div>
+ <div class="paint-group" data-for="cinematic" id="shot-side-group"><span class="paint-label">Classic set from the car's</span>
+  <div class="row"><button class="icon-btn chip active" id="shot-left" type="button">Left side</button><button class="icon-btn chip" id="shot-right" type="button">Right side</button></div></div>
  <div class="paint-group" data-for="cinematic"><span class="paint-label">Car front</span>
   <div class="row"><button class="icon-btn chip" id="front-flip" type="button" title="Turn every shot, and the camera, half a turn round the car">Flip front and rear</button></div>
   <p class="mx-hint">Shots are measured from the car&rsquo;s nose. If Front 3/4 shows the tail, flip front and rear.</p></div>
@@ -2233,31 +2241,92 @@ function studioAutoCamera(el, options) {
     put('rot-shot', st.shot); put('rot-pspd', st.panSpeed); put('rot-pan', st.pan);
     $('shot-seq').classList.toggle('active', st.order === 'sequence');
     $('shot-shuf').classList.toggle('active', st.order === 'shuffle');
-    $('shot-right').classList.toggle('active', st.side === 1);
-    $('shot-left').classList.toggle('active', st.side === -1);
+    $('shot-left').classList.toggle('active', st.side === 1);
+    $('shot-right').classList.toggle('active', st.side === -1);
     drawShots();
   }
 
   /* ── set shots ── */
-  const fmtAz = a => { const w = wrap(a); return Math.abs(w) < 0.5 ? 'front' : Math.abs(w) > 179.5 ? 'rear' : (w > 0 ? 'R ' : 'L ') + Math.abs(Math.round(w)) + '\u00B0'; };
+  // angle 0 is head-on at the nose, 90 is the side, 180 the tail. A positive angle puts the camera on the car's left.
+  const fmtAz = a => { const w = wrap(a); return Math.abs(w) < 0.5 ? 'front' : Math.abs(w) > 179.5 ? 'rear' : (w > 0 ? 'L ' : 'R ') + Math.abs(Math.round(w)) + '\u00B0'; };
+  const KEYS = ['az', 'phi', 'radius', 'fov'];
+  const cloneShot = s => { const c = { ...s }; if (s.def) c.def = { ...s.def }; return c; };
+  const sameAsDef = s => !s.def || KEYS.every(k => (isFinite(s[k]) ? +s[k] : null) === (isFinite(s.def[k]) ? +s.def[k] : null));
+  const nextLabel = () => { const used = new Set(st.shots.map(s => s.label)); let i = 1; while (used.has('View ' + i)) i++; return 'View ' + i; };
+  let sel = -1;                 // the shot being edited
+  const metas = [];             // each row's small text, so an edit can update it without rebuilding the list
+
   function drawShots() {
     const box = $('shot-list'); if (!box) return;
-    box.replaceChildren();
+    box.replaceChildren(); metas.length = 0;
+    if (sel >= st.shots.length) sel = st.shots.length - 1;
     $('shot-clear').disabled = !st.shots.length;
-    if (!st.shots.length) { const p = document.createElement('div'); p.className = 'none'; p.textContent = 'No shots yet. The camera picks random angles.'; box.append(p); return; }
+    $('shot-classic').hidden = st.shots.length > 0;                       // the classic set is a starting point, so it is only offered on an empty list
+    $('shot-side-group').hidden = st.style !== 'cinematic' || st.shots.length > 0;
+    if (!st.shots.length) {
+      const p = document.createElement('div'); p.className = 'none'; p.textContent = 'No shots yet. The camera picks random angles.'; box.append(p);
+      drawEdit(); return;
+    }
     st.shots.forEach((s, i) => {
-      const row = document.createElement('div'), go = document.createElement('button'), nm = document.createElement('span'), info = document.createElement('small'), x = document.createElement('button');
-      row.className = 'sr'; row.setAttribute('role', 'listitem');
+      const row = document.createElement('div'), nm = document.createElement('b'), info = document.createElement('em'), x = document.createElement('button');
+      row.className = 'sr' + (i === sel ? ' sel' : ''); row.tabIndex = 0; row.setAttribute('role', 'option'); row.setAttribute('aria-selected', i === sel);
+      row.title = 'Click to move the camera to this shot and edit it';
       nm.textContent = s.label || 'Shot ' + (i + 1);
-      info.textContent = fmtAz(s.az) + ' \u00B7 ' + (+s.radius).toFixed(1) + ' m';
-      go.type = 'button'; go.className = 'go'; go.append(nm, info);
-      go.title = (s.label || 'Shot ' + (i + 1)) + ': ' + fmtAz(s.az) + ', tilt ' + (+s.phi).toFixed(1) + '\u00B0, ' + (+s.radius).toFixed(2) + ' m' + (isFinite(s.fov) ? ', ' + (+s.fov).toFixed(1) + '\u00B0 lens' : '') + '. Click to move the camera here';
-      go.onclick = () => goTo(s);
+      info.textContent = rowMeta(s); metas[i] = info;
       x.type = 'button'; x.className = 'rm'; x.textContent = '\u00D7'; x.title = 'Remove this shot'; x.setAttribute('aria-label', 'Remove ' + nm.textContent);
-      x.onclick = () => { st.shots.splice(i, 1); drawShots(); };
-      row.append(go, x); box.append(row);
+      x.onclick = e => { e.stopPropagation(); st.shots.splice(i, 1); sel = sel === i ? Math.min(i, st.shots.length - 1) : sel > i ? sel - 1 : sel; drawShots(); };
+      row.onclick = () => pick(i);
+      row.onkeydown = e => { if (e.target === row && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); pick(i); } };
+      row.append(nm, info, x); box.append(row);
     });
+    drawEdit();
   }
+  const rowMeta = s => fmtAz(s.az) + ' \u00B7 ' + (+s.radius).toFixed(1) + ' m';
+  function pick(i) { sel = i; goTo(st.shots[i]); drawShots(); }
+
+  // the slot controls for the selected shot: numbers, overwrite with the current view, and (classic shots only) reset
+  function drawEdit() {
+    const box = $('shot-edit'); box.replaceChildren();
+    const s = st.shots[sel]; box.hidden = !s; if (!s) return;
+    const head = document.createElement('span'); head.className = 'paint-label'; head.textContent = 'Edit \u00B7 ' + (s.label || 'Shot ' + (sel + 1)); box.append(head);
+    const inputs = {};
+    const FIELDS = [['az', 'Angle (\u00B0)', 1, -180, 180, 'From the nose: 0 head-on, 90 side, 180 tail. Positive is the car\u2019s left.'],
+                    ['phi', 'Tilt (\u00B0)', 0.5, 0, 180, '90 is level with the look-at point. Lower looks down from above.'],
+                    ['radius', 'Distance (m)', 0.1, 0.1, 500, 'How far the camera is from the look-at point.'],
+                    ['fov', 'Lens (\u00B0)', 0.5, 1, 90, 'Field of view. Leave empty to keep the lens as it is.']];
+    FIELDS.forEach(([k, name, step, min, max, tip]) => {
+      const wrapEl = document.createElement('label'), t = document.createElement('span'), inp = document.createElement('input');
+      wrapEl.className = 'sf'; t.textContent = name; wrapEl.title = tip;
+      Object.assign(inp, { type: 'number', step, min, max }); if (k === 'fov') inp.placeholder = 'as is';
+      inp.value = isFinite(s[k]) ? s[k] : ''; inputs[k] = inp;
+      inp.onchange = () => {
+        const raw = inp.value.trim(), v = raw === '' ? NaN : +raw;
+        if (k === 'fov' && raw === '') delete s.fov;
+        else if (!isFinite(v)) { inp.value = isFinite(s[k]) ? s[k] : ''; return; }
+        else s[k] = k === 'az' ? n(wrap(v), 1) : n(Math.min(max, Math.max(min, v)), 2);
+        inp.value = isFinite(s[k]) ? s[k] : '';
+        touched(); goTo(s);
+      };
+      wrapEl.append(t, inp); box.append(wrapEl);
+    });
+    const row = document.createElement('div'); row.className = 'row';
+    const use = document.createElement('button'); use.type = 'button'; use.className = 'icon-btn chip'; use.textContent = 'Use current view';
+    use.title = 'Overwrite this shot with the camera as it is now';
+    use.onclick = () => { const v = currentView(); Object.assign(s, v); drawShots(); };
+    row.append(use);
+    let reset = null;
+    if (s.def) {   // only the classic set has defaults to go back to
+      reset = document.createElement('button'); reset.type = 'button'; reset.className = 'icon-btn chip'; reset.textContent = 'Reset to default';
+      reset.title = 'Put this shot back to how the classic set made it';
+      reset.onclick = () => { KEYS.forEach(k => { if (isFinite(s.def[k])) s[k] = s.def[k]; else delete s[k]; }); drawShots(); goTo(s); };
+      row.append(reset);
+    }
+    box.append(row);
+    const touched = () => { if (metas[sel]) metas[sel].textContent = rowMeta(s); if (reset) reset.hidden = sameAsDef(s); };
+    if (reset) reset.hidden = sameAsDef(s);   // shown only once a classic shot has been edited or overwritten
+  }
+
+  const currentView = () => { const o = mv.getCameraOrbit(); return { az: n(wrap(deg(o.theta) - frontDeg()), 1), phi: n(deg(o.phi), 1), radius: n(o.radius, 2), fov: n(mv.getFieldOfView(), 1) }; };
   function goTo(s) {
     cine.interrupt();
     mv.cameraOrbit = (frontDeg() + s.az) + 'deg ' + s.phi + 'deg ' + s.radius + 'm';
@@ -2266,28 +2335,28 @@ function studioAutoCamera(el, options) {
   }
   function addCurrent() {
     if (!window.rig || !rig.ready) return;
-    const o = mv.getCameraOrbit();
-    st.shots.push({ label: 'View ' + (st.shots.length + 1), az: n(wrap(deg(o.theta) - frontDeg()), 1), phi: n(deg(o.phi), 1), radius: n(o.radius, 2), fov: n(mv.getFieldOfView(), 1) });
-    drawShots();
+    st.shots.push({ label: nextLabel(), ...currentView() });
+    sel = st.shots.length - 1; drawShots();
   }
   // the usual car-photography angles, measured from the nose: front 3/4 (the hero), side profile, rear 3/4, and a low front
   function addClassic() {
-    if (!window.rig || !rig.ready) return;
+    if (!window.rig || !rig.ready || st.shots.length) return;
     const R = mv.getCameraOrbit().radius, s = st.side;
-    st.shots.push(
+    st.shots = [
       { label: 'Front 3/4', az: 38 * s, phi: 88.5, radius: n(R, 2) },
       { label: 'Side', az: 90 * s, phi: 90.5, radius: n(R * 1.05, 2) },
       { label: 'Rear 3/4', az: 142 * s, phi: 88.5, radius: n(R, 2) },
-      { label: 'Low front', az: -22 * s, phi: 94, radius: n(R * 0.92, 2) });
-    drawShots();
+      { label: 'Low front', az: -22 * s, phi: 94, radius: n(R * 0.92, 2) }
+    ].map(x => ({ ...x, def: { az: x.az, phi: x.phi, radius: x.radius } }));
+    sel = 0; drawShots();
   }
   $('shot-add').onclick = addCurrent;
   $('shot-classic').onclick = addClassic;
-  $('shot-clear').onclick = () => { st.shots = []; drawShots(); };
+  $('shot-clear').onclick = () => { st.shots = []; sel = -1; drawShots(); };
   $('shot-seq').onclick = () => { st.order = 'sequence'; cine.update({ order: st.order }); ui(); };
   $('shot-shuf').onclick = () => { st.order = 'shuffle'; cine.update({ order: st.order }); ui(); };
-  $('shot-right').onclick = () => { st.side = 1; ui(); };
-  $('shot-left').onclick = () => { st.side = -1; ui(); };
+  $('shot-left').onclick = () => { st.side = 1; ui(); };
+  $('shot-right').onclick = () => { st.side = -1; ui(); };
   $('front-flip').onclick = () => {   // swap nose and tail: every shot, and the camera, turn half a turn round the car
     if (!window.rig || !rig.ready) return;
     cine.interrupt();
@@ -2403,9 +2472,10 @@ function studioAutoCamera(el, options) {
     const lo = k => Math.min(...st.shots.map(s => +s[k])), hi = k => Math.max(...st.shots.map(s => +s[k])), fs = st.shots.map(s => +s.fov).filter(isFinite);
     return { phi: [lo('phi'), hi('phi')], r: [lo('radius'), hi('radius')], fov: fs.length ? [Math.min(...fs), Math.max(...fs)] : null };
   };
-  const shotsState = () => ({ order: st.order, side: st.side, shots: st.shots.map(s => ({ ...s })) });
+  const shotsState = () => ({ order: st.order, side: st.side, shots: st.shots.map(cloneShot) });
   const restoreShots = s => {
-    st.shots = Array.isArray(s?.shots) ? s.shots.filter(x => x && isFinite(x.az) && isFinite(x.phi) && isFinite(x.radius)).map(x => ({ ...x })) : [];
+    st.shots = Array.isArray(s?.shots) ? s.shots.filter(x => x && isFinite(x.az) && isFinite(x.phi) && isFinite(x.radius)).map(cloneShot) : [];
+    sel = -1;
     st.order = s?.order === 'shuffle' ? 'shuffle' : 'sequence'; st.side = s?.side === -1 ? -1 : 1;
     cine.update({ order: st.order }); ui();
   };
@@ -2419,7 +2489,7 @@ function studioAutoCamera(el, options) {
     Object.assign(st, { shot, pan, panSpeed: num('panSpeed', Math.max(0.5, n(pan / shot, 1))), transition: tr ? tr[1] : st.transition });
     const blk = /\bshots: \[([\s\S]*?)\n?\s*\],/.exec(cfg), ord = /order: '(sequence|shuffle)'/.exec(cfg);
     if (ord) st.order = ord[1];
-    st.shots = [];
+    st.shots = []; sel = -1;
     if (blk) for (const s of blk[1].matchAll(/\{\s*theta:\s*(-?[\d.]+),\s*phi:\s*(-?[\d.]+),\s*radius:\s*(-?[\d.]+)(?:,\s*fov:\s*(-?[\d.]+))?\s*\},?[ \t]*(?:\/\/ *([^\n]*))?/g))
       st.shots.push({ label: (s[5] || '').trim() || 'Shot ' + (st.shots.length + 1), az: n(wrap(+s[1] - frontDeg()), 1), phi: +s[2], radius: +s[3], ...(s[4] ? { fov: +s[4] } : {}) });
     cine.update({ order: st.order });
