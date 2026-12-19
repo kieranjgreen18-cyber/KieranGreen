@@ -813,7 +813,6 @@ const switcherSection = document.getElementById('switcher-section');
 
 let modelList       = [];
 let activeIndex     = -1;
-let autoRotating    = false;
 let isDarkUI        = false;
 let hintDone        = false;
 
@@ -822,9 +821,6 @@ const HDRIS = {
   white:  'https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/studio_small_09_1k.hdr',   // Poly Haven, CC0
   dramatic: 'https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/spruit_sunrise_1k.hdr', // Poly Haven, CC0
 };
-
-// ── MATERIAL CAPTURE & OVERRIDE ──
-const originalMaterials = new Map();
 
 async function captureOriginals(entry) {
   await mv.updateComplete;
@@ -1173,10 +1169,6 @@ Object.entries(LIGHT_IDS).forEach(([env, id]) => {
     mv.setAttribute('exposure', l.exposure);
     mv.setAttribute('shadow-intensity', l.shadow);
     mv.setAttribute('shadow-softness', l.soft);
-    if (env === 'white') {   // white studio = white backdrop
-      document.querySelectorAll('#studio-swatches .swatch').forEach(x => x.classList.toggle('active', x.dataset.color === '#ffffff'));
-      setStudioColor('#ffffff');
-    }
   });
 });
 
@@ -1649,7 +1641,6 @@ function refit() {
 
     setSpin(b) {
       this.spin = !!b; th = null;
-      autoRotating = this.spin;                      // main script's flag
       window.autoRotate?.sync();                     // lights the Auto-rotate button and updates its pop-up
       mv.autoRotate = false;                         // the rig drives the rotation itself
     },
