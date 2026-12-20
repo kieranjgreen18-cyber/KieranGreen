@@ -81,7 +81,18 @@
      on the initial connection. The model-viewer script is deferred and the veil
      animation buys ~800 ms — plenty of time for the GLB to land without blocking
      the LCP element (hero text). The HDR is fetched opportunistically in JS init. -->
-<link rel="preload" as="fetch" href="assets/models/minisite.glb" fetchpriority="low" crossorigin>
+<script>
+  // Phones/tablets get the AR-compatible GLB (PNG/JPEG textures, no WebP) so Android Scene Viewer
+  // can open the same file the page already downloaded. Desktops get the smaller WebP GLB.
+  // window.__GLB is also used by site.js when it has to restore the model's src.
+  (function () {
+    var coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+    var url = window.__GLB = coarse ? 'assets/models/minisite-ar.glb' : 'assets/models/minisite.glb';
+    var l = document.createElement('link');
+    l.rel = 'preload'; l.as = 'fetch'; l.href = url; l.crossOrigin = ''; l.setAttribute('fetchpriority', 'low');
+    document.head.appendChild(l);
+  })();
+</script>
 
 <link rel="stylesheet" href="site.css">
 </head>
@@ -187,6 +198,7 @@
     (function () {
       var v = document.getElementById('mini-viewer');
       if (!v || !window.matchMedia('(pointer: coarse)').matches) return;
+      v.setAttribute('src', window.__GLB || 'assets/models/minisite-ar.glb');
       v.setAttribute('environment-image', 'assets/images/env_1k.hdr');
       v.setAttribute('skybox-image', 'assets/images/sky_4k.jpg');
       var ssao = v.querySelector('ssao-effect');
@@ -734,7 +746,7 @@
               <img data-src="assets/images/bikeline.JPG" alt="Bike shop floor — rows of bicycles on display" decoding="async">
             </div>
             <div class="photo-frame pf-accent">
-              <img data-src="assets/images/trail.webp" alt="Bicycle component detail — drivetrain close-up" decoding="async">
+              <img data-src="assets/images/trail.jpg" alt="Bicycle component detail — drivetrain close-up" decoding="async">
             </div>
           </div>
         </div>
