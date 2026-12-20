@@ -25,6 +25,46 @@
 'use strict';
 
 /* ─────────────────────────────────────────────────────────────────────────
+   BACKGROUND-PRELOAD GATE
+   Idle-time About-panel preloads used to start as soon as the MAIN THREAD was
+   idle — which is not the same as the NETWORK being idle — so ~2 MB of About
+   images raced the ~6 MB hero model on first load. They now wait for the model.
+   (The carousel is deliberately NOT gated: visitors often reach it before the
+   model lands, and its idle preload is only ~0.6 MB.) whenModelSettled() resolves true once the hero model has loaded (or
+   errored, or 15 s have passed), and false on Save-Data / 2G connections, where
+   background preloading is skipped entirely (images then load on demand).
+   window.__preloadGate: 'wait' (initial) → 'open' | 'skip'.
+   ───────────────────────────────────────────────────────────────────────── */
+window.__preloadGate = 'wait';
+const whenModelSettled = (() => {
+  let promise = null;
+  return function whenModelSettled() {
+    if (promise) return promise;
+    promise = new Promise(resolve => {
+      const c = navigator.connection;
+      if (c && (c.saveData || /(^|-)2g$/.test(c.effectiveType || ''))) {
+        window.__preloadGate = 'skip';
+        resolve(false);
+        return;
+      }
+      const v = document.getElementById('mini-viewer');
+      let timer = 0;
+      const finish = () => {
+        clearTimeout(timer);
+        if (v) { v.removeEventListener('load', finish); v.removeEventListener('error', finish); }
+        window.__preloadGate = 'open';
+        resolve(true);
+      };
+      if (!v || v.loaded) { finish(); return; }
+      v.addEventListener('load',  finish);
+      v.addEventListener('error', finish);
+      timer = setTimeout(finish, 15000);
+    });
+    return promise;
+  };
+})();
+
+/* ─────────────────────────────────────────────────────────────────────────
    §1  APP CONTROLLER
    ─────────────────────────────────────────────────────────────────────────
    Single owner of:
@@ -950,8 +990,10 @@ class Hero3DContainer {
     requestAnimationFrame(() => this._revealHero());
 
     // Preload carousel images during hero idle time so they're decoded before
-    // the user scrolls to the carousel. requestIdleCallback avoids competing
-    // with the hero entrance animation; the setTimeout fallback covers Safari.
+    // the user scrolls to the carousel. NOT gated on the hero model: visitors often
+    // reach the carousel before the model has finished downloading, and these are
+    // only three small slides (~0.6 MB). requestIdleCallback avoids competing with
+    // the hero entrance animation; the setTimeout fallback covers Safari.
     if ('requestIdleCallback' in window) {
       requestIdleCallback(
         () => this._app._containers.get('carousel')?.preload(),
@@ -1445,6 +1487,9 @@ class CarouselContainer {
   enter(fromDirection = 0) {
     if (!this._root || !this._N) return;
     this._active = true;
+    // Safety net: if the user got here before the hero's idle callback fired,
+    // start fetching the remaining slides now (guarded — no-op if already done).
+    this.preload();
     // If arriving from below (scrolling up), land on the last card.
     // Any other direction (including direct nav jump = 0) resets to first card.
     if (fromDirection === -1) this._activeIdx = this._N - 1;
@@ -1708,9 +1753,15 @@ class AboutContainer {
     window.addEventListener('resize', this._onResize, { passive: true });
 
     this._setPanel(0);
-    // Preload panel 1 immediately on init — the user is very likely to scroll
-    // to it and it's cheaper to fetch during idle than on first advance.
-    this._preloadPanel(1);
+    // Preload panels 0 and 1 once the hero model has landed — the user is very
+    // likely to scroll to them, and it's cheaper to fetch while the hero is idle
+    // than on first advance. (_setPanel(0) above skips them while the gate is
+    // closed, so they no longer race the GLB.)
+    whenModelSettled().then(ok => {
+      if (!ok) return;
+      this._preloadPanel(0);
+      this._preloadPanel(1);
+    });
     this._root.classList.remove('engaged');
   }
 
@@ -1839,6 +1890,9 @@ class AboutContainer {
    * src is already set to the same value.
    */
   _preloadPanel(idx) {
+    // Background preloads wait for the hero model (or are skipped on Save-Data).
+    // When the About section is actually active, always load immediately.
+    if (!this._active && window.__preloadGate !== 'open') return;
     const panel = this._panels[idx];
     if (!panel) return;
     panel.querySelectorAll('img[data-src]').forEach(img => {
