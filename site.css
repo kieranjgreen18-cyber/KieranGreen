@@ -282,10 +282,9 @@ body {
   overscroll-behavior: none;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  opacity: 0;
-  transition: opacity var(--dur-slow) var(--ease);
+  /* No body fade: the #veil already covers the page, and gating the body's
+     opacity on JS delayed first paint / LCP until site.js had run. */
 }
-body.ready { opacity: 1; }
 :focus { outline: none; }
 :focus-visible { outline: 1.5px solid var(--c-accent); outline-offset: 4px; border-radius: 2px; }
 img { display: block; max-width: 100%; height: auto; }
@@ -684,6 +683,18 @@ model-viewer#mini-viewer::part(default-ar-button) {
   background: var(--c-bg);
   display: block;
 }
+
+/* Static poster — LCP image, shown instantly while the 3D model loads.
+   Stacks above model-viewer (later in DOM) and below the vignette. */
+.hero-poster {
+  position: absolute; inset: 0;
+  width: 100%; height: 100%;
+  object-fit: cover; object-position: center;
+  display: block; pointer-events: none;
+  background: var(--c-bg);
+  transition: opacity 0.9s var(--ease);
+}
+.hero-poster.is-hidden { opacity: 0; }
 
 /* Vignette gradient — left-weighted for text legibility */
 .hero-vignette {
@@ -2078,8 +2089,8 @@ body:not([data-section="carousel"]) .c-next-arrow svg { animation-play-state: pa
 /* Multi-layer background: dark base + faint grid + accent glow + noise */
 .proj-img--protected {
   background-color: #070809;
-  /* Unsplash placeholder — moody architectural interior, desaturated to fit the palette */
-  background-image: url('https://raw.githubusercontent.com/kieranjgreen18-cyber/KieranGreen/refs/heads/main/assets/images/CC_Final%20Presentation_0272.webp');
+  /* background-image is applied lazily from the element's data-bg (CarouselContainer),
+     so the remote image is no longer fetched at page load. */
   background-size: cover;
   background-position: center 40%;
   opacity: 1 !important;
