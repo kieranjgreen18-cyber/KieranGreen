@@ -73,11 +73,10 @@
 <!-- Critical fonts first — highest priority, LCP text is set in these faces -->
 <link rel="preload" as="font" type="font/woff2" href="assets/fonts/d-dincondensed-webfont.woff2" crossorigin fetchpriority="high">
 <link rel="preload" as="font" type="font/woff2" href="assets/fonts/d-din-webfont.woff2" crossorigin fetchpriority="high">
-<!-- Preload the first About panel images (panel 0 / intro portrait, saab) so they
-     don't pop in when the About stage first becomes active -->
+<!-- Only the hero poster is preloaded. The About images (portrait, saab…) used to be
+     preloaded here too, but they raced the 3D model for bandwidth; site.js now fetches
+     them right after the model has loaded (see whenModelSettled). -->
 <link rel="preload" as="image" href="assets/images/miniheroheader.webp" fetchpriority="high">
-<link rel="preload" as="image" href="assets/images/portrait.webp" fetchpriority="low">
-<link rel="preload" as="image" href="assets/images/saab.webp" fetchpriority="low">
 <!-- 3D Model Viewer — type="module" is inherently deferred (non-blocking). Placed
      after font preloads so fonts win the initial bandwidth race on slow connections.
      The custom element will be defined well before the veil lifts and the hero is
@@ -684,8 +683,9 @@
       </div>
       <div class="col-left">
         <div class="intro-portrait-wrap">
-          <!-- Panel 0 is the first visible panel — load eagerly -->
-          <img src="assets/images/portrait.webp" alt="Portrait of Kieran Green, industrial designer" loading="eager" decoding="async">
+          <!-- Panel 0: loaded by AboutContainer._preloadPanel() right after the hero model lands,
+               and again on entry if the user gets here first -->
+          <img data-src="assets/images/portrait.webp" alt="Portrait of Kieran Green, industrial designer" decoding="async">
         </div>
         <div class="intro-portrait-vignette" aria-hidden="true"></div>
       </div>
