@@ -1558,6 +1558,12 @@ initPreload();
 #rot-go{width:100%;padding:8px;display:flex;align-items:center;justify-content:center;gap:6px;background:rgba(91,160,164,.10);border:1px solid rgba(91,160,164,.28);font:700 10px var(--f-meta);letter-spacing:var(--ls-stencil);text-transform:uppercase;color:var(--c-accent);cursor:pointer;transition:background var(--dur-fast),border-color var(--dur-fast)}
 #rot-go:hover{background:rgba(91,160,164,.18);border-color:rgba(91,160,164,.45)}
 #rot-go.on{background:rgba(91,160,164,.22);border-color:rgba(91,160,164,.55)}
+#rot-panel .chip:disabled{opacity:.35;cursor:default;pointer-events:none}
+#rot-panel #si-on.active{border-color:rgba(91,160,164,.3)}
+#si-bar{height:2px;margin:8px 0 0;border-radius:1px;background:var(--ui-border);overflow:hidden;opacity:0;transition:opacity var(--dur-fast)}
+#si-bar.on{opacity:1}
+#si-bar i{display:block;width:100%;height:100%;background:var(--c-accent);transform-origin:0 50%;transform:scaleX(0)}
+body.recording #viewer-wrap{pointer-events:none}
 @media (max-width:760px){#rot-panel{max-height:calc(100vh - var(--panel-h) - 96px);overflow:auto}}
 </style>
 <div id="rot-panel" role="dialog" aria-label="Auto-rotate" inert>
@@ -1584,6 +1590,13 @@ initPreload();
  <div class="paint-group" data-for="cinematic"><span class="paint-label">Car front</span>
   <div class="row"><button class="icon-btn chip" id="front-flip" type="button" title="Turn every shot, and the camera, half a turn round the car">Flip front and rear</button></div>
   <p class="mx-hint">Shots are measured from the car&rsquo;s nose. If Front 3/4 shows the tail, flip front and rear.</p></div>
+ <div class="paint-group" data-for="cinematic"><span class="paint-label">Stand-in video</span>
+  <div class="row"><button class="icon-btn chip" id="si-on" type="button" aria-pressed="false" title="When on, exporting the model-viewer code also records and saves a loop video that plays while the 3D model loads">Loop video on export</button></div>
+  <span class="paint-label">Frame</span>
+  <div class="row"><button class="icon-btn chip active" id="si-720" type="button">1280 &times; 720</button><button class="icon-btn chip" id="si-1080" type="button">1920 &times; 1080</button><button class="icon-btn chip" id="si-win" type="button" title="Record the viewer at the size it is now">Window</button></div>
+  <div class="row"><button class="icon-btn chip" id="si-rec" type="button" title="Plays the shots once, in real time, records the viewer and saves the video and its first frame">Record &amp; save video</button></div>
+  <div id="si-bar" aria-hidden="true"><i></i></div>
+  <p class="mx-hint" id="si-msg" role="status"></p></div>
  <div class="paint-group"><span class="paint-label">Use on another page</span>
   <div class="row"><button class="icon-btn chip" id="rot-copy" type="button" title="Copy a script tag you can paste into any page that has a model-viewer">Copy script</button><button class="icon-btn chip" id="rot-save" type="button" title="Save the same script as a .js file">Save .js</button></div>
   <p class="mx-hint" id="rot-msg" role="status"></p></div>
@@ -1834,7 +1847,7 @@ function refit() {
       ...a,
       'interaction-prompt': 'none', ar: '', 'ar-modes': 'webxr scene-viewer quick-look', loading: 'eager', reveal: 'auto', performance: 'high'
     };
-    const files = [...new Set([a['environment-image'], a['skybox-image']].filter(u => u && u.startsWith('assets/')))];
+    const files = [...new Set([a['environment-image'], a['skybox-image'], ...(window.autoRotate?.standIn?.files?.() || [])].filter(u => u && u.startsWith('assets/')))];
     const S = '<' + 'script>', E = '</' + 'script>', speed = n(rad(rig.speed), 6);
     let text = (window.fx?.needs?.() || '') + (files.length ? `  <!-- needs: ${files.join(', ')} -->\n` : '') + '  <model-viewer\n' +
       Object.entries(all).map(([k, v]) => v === '' ? `    ${k}` : `    ${k}="${v}"`).join('\n') + '\n  >' + (window.fx?.markup?.() || '') + '\n  </model-viewer>';
@@ -2014,14 +2027,16 @@ function refit() {
     try { importText(await f.text()); say('Loaded ' + f.name + '. Lighting images are not part of a .txt; use a bundle for those.'); }
     catch (err) { say(err.message); }
   };
-  window.saveViewerCode = () => {
+  window.saveViewerCode = async () => {
     if (!rig.ready) { say('Load a model first.'); return 'Load a model first.'; }
+    const si = window.autoRotate?.standIn, withVideo = si ? await si.prepare() : false;
     const link = Object.assign(document.createElement('a'), {
       href: URL.createObjectURL(new Blob([codeText() + '\n'], { type: 'text/plain;charset=utf-8' })),
       download: (rig.entry?.name || 'viewer').replace(/[\\/:*?"<>|]/g, '_') + '-preset.txt' });
     document.body.append(link); link.click(); link.remove();
     setTimeout(() => URL.revokeObjectURL(link.href), 4000);
-    const done = 'Saved ' + link.download; say(done); return done;
+    if (withVideo) await si.saveTake();
+    const done = 'Saved ' + link.download + (withVideo ? ' and its loop video + first frame. Put the two media files in assets/videos/.' : ''); say(done); return done;
   };
   function camLimits() {
     mv.setAttribute('min-field-of-view', '10deg'); mv.setAttribute('max-field-of-view', '45deg');
@@ -2079,6 +2094,7 @@ function studioAutoCamera(el, options) {
     transition: 'cut',          // cinematic: 'cut' or 'glide' to the next angle
     shots: null,                // cinematic: a list of set shots, { theta, phi, radius, fov } in degrees and metres (empty = random angles)
     order: 'sequence',          // cinematic with set shots: 'sequence' (in order) or 'shuffle'
+    sides: null,                // cinematic with set shots: which way the camera drifts in each shot, a list of 1 or -1 (empty = random)
     hold: 1200,                 // milliseconds to wait after a visitor lets go
     autoStart: true,            // start as soon as this runs
     respectReducedMotion: true  // stay still for visitors who ask their device for less motion
@@ -2087,7 +2103,7 @@ function studioAutoCamera(el, options) {
   const rad = d => d * Math.PI / 180;
   const ease = t => 0.5 - 0.5 * Math.cos(Math.PI * Math.min(1, Math.max(0, t)));
   const calm = window.matchMedia ? matchMedia('(prefers-reduced-motion: reduce)') : null;
-  let on = false, raf = 0, last = 0, resumeAt = 0, down = false, seen = true, run = null, sent = '', sentFov = 0;
+  let on = false, raf = 0, last = 0, resumeAt = 0, down = false, seen = true, run = null, sent = '', sentFov = 0, go = null;
 
   // the set shots, if there are any (a list, or a function that returns one)
   const shotList = () => {
@@ -2099,8 +2115,8 @@ function studioAutoCamera(el, options) {
   const begin = now => {
     const o = el.getCameraOrbit();
     run = { theta: o.theta, phi: o.phi, radius: o.radius, fov: el.getFieldOfView(), shotAt: now, anchor: o.theta, side: Math.random() < 0.5 ? -1 : 1, from: null,
-            idx: -1, here: null, to: null, now: null, resumed: true, jump: false };
-    sent = '';
+            idx: -1, here: null, to: null, now: null, resumed: !go, jump: false, go };
+    go = null; sent = '';
   };
   const aim = (theta, jump, phi = run.phi, radius = run.radius) => {
     const s = theta + 'rad ' + phi + 'rad ' + radius + 'm';
@@ -2119,21 +2135,32 @@ function studioAutoCamera(el, options) {
     return span * ease(t / Math.max(1, cfg.shot));
   };
 
+  // which way the camera drifts in shot i: the one set in sides, or a random one
+  const sideOf = i => { const v = Array.isArray(cfg.sides) ? +cfg.sides[i] : 0; return v ? (v < 0 ? -1 : 1) : (Math.random() < 0.5 ? -1 : 1); };
+  // where the camera is when shot j finishes its drift (a glide into the next shot starts from here)
+  const endOf = (list, j) => {
+    const s = list[j];
+    return { theta: rad(s.theta) + sideOf(j) * drift(Math.max(1, cfg.shot), rad(cfg.pan)), phi: isFinite(s.phi) ? rad(s.phi) : run.phi,
+             radius: isFinite(s.radius) ? +s.radius : run.radius, fov: isFinite(s.fov) ? +s.fov : run.fov };
+  };
+
   // cinematic with set shots: play them in order (or shuffled), each with its own angle, tilt, distance and lens
   const playShots = (now, list) => {
     const length = Math.max(1, cfg.shot) * 1000, span = rad(cfg.pan);
     if (!run.to || now - run.shotAt >= length) {
       let i = 0;
-      if (list.length > 1) {
+      if (run.go) i = run.go.i % list.length;                                  // carrying on from a given shot (see startAt)
+      else if (list.length > 1) {
         if (cfg.order === 'shuffle') { do { i = Math.floor(Math.random() * list.length); } while (i === run.idx); }
         else i = (run.idx + 1) % list.length;
       }
+      if (run.go && cfg.transition === 'glide' && list.length > 1) run.now = endOf(list, (i + list.length - 1) % list.length);   // glide in from where the shot before it ends
       const s = list[i], from = run.now || { theta: run.theta, phi: run.phi, radius: run.radius, fov: run.fov };
       const to = { theta: rad(s.theta), phi: isFinite(s.phi) ? rad(s.phi) : run.phi, radius: isFinite(s.radius) ? +s.radius : run.radius, fov: isFinite(s.fov) ? +s.fov : run.fov };
       to.theta = from.theta + (((to.theta - from.theta + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI);   // the short way round
-      run.idx = i; run.from = from; run.to = to; run.shotAt = now; run.side = Math.random() < 0.5 ? -1 : 1;
+      run.idx = i; run.from = from; run.to = to; run.shotAt = now - (run.go ? run.go.t * 1000 : 0); run.side = sideOf(i);
       run.eased = cfg.transition === 'glide' || run.resumed;    // a visitor who has just let go is eased back in, never jumped
-      run.jump = !run.eased; run.resumed = false;
+      run.jump = !run.eased; run.resumed = false; run.go = null;
     }
     const g = run.eased ? ease((now - run.shotAt) / GLIDE) : 1, mix = (p, q) => p + (q - p) * g;
     const theta = mix(run.from.theta, run.to.theta + run.side * drift((now - run.shotAt) / 1000, span));
@@ -2190,6 +2217,14 @@ function studioAutoCamera(el, options) {
       run = null; resumeAt = 0;
       if (!on) { on = true; last = performance.now(); raf = requestAnimationFrame(frame); }
     },
+    // begin the set shots at shot number i (counting from 0), t seconds into it, so a recording of them can hand over mid-shot
+    startAt(i, t = 0) {
+      go = { i: Math.max(0, Math.floor(i) || 0), t: Math.min(Math.max(0, +t || 0), Math.max(1, cfg.shot) - 0.001) };
+      cfg.mode = 'cinematic'; run = null; resumeAt = 0;
+      if (!on) { on = true; last = performance.now(); raf = requestAnimationFrame(frame); }
+    },
+    // where the set shots are now: the shot number and the seconds into it (null while nothing is playing)
+    where() { return run && run.to && run.idx >= 0 ? { i: run.idx, t: (performance.now() - run.shotAt) / 1000 } : null; },
     stop() { on = false; cancelAnimationFrame(raf); run = null; },
     update(next) { if (next.mode && next.mode !== cfg.mode) run = null; Object.assign(cfg, next); },
     interrupt: touch,
@@ -2201,10 +2236,130 @@ function studioAutoCamera(el, options) {
 }
 </script>
 <script>
+/* ═══════════════════════════════════════════════════════════════════════
+   STAND-IN VIDEO: a short recording of the shots that plays while the 3D model downloads.
+   When the model is ready, the live camera carries on from the shot and second the video has
+   reached, and the video fades away. If the model never loads, the video just keeps playing.
+
+   studioStandIn() is one self-contained function, like studioAutoCamera(): the "Copy script" and
+   "Save .js" buttons print its source as is. It needs the camera it hands over to, which is the
+   object studioAutoCamera() returns.
+   ═══════════════════════════════════════════════════════════════════════ */
+function studioStandIn(el, cam, options) {
+  const cfg = Object.assign({ shots: null, shot: 6, respectReducedMotion: true, standIn: null }, options);
+  const si = Object.assign({ video: '', webm: '', poster: '', lead: 0, cue: 'Loading 3D' }, cfg.standIn);
+  const raw = typeof cfg.shots === 'function' ? cfg.shots() : cfg.shots;
+  const shots = Array.isArray(raw) ? raw.filter(x => x && isFinite(x.theta)) : [];
+  const api = { active: false, video: null, where: () => null, remove() {}, fallback: () => null };
+
+  // nothing to show, or the model is already here: the camera starts the way it always did
+  if (!(si.video || si.webm) || !shots.length || el.loaded) { cam.start(); return api; }
+
+  const N = shots.length, L = Math.max(1, +cfg.shot || 6), loop = N * L, lead = +si.lead || 0;
+  const still = !!(cfg.respectReducedMotion && window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+
+  // styles, added once per page. Colours, type and easing follow the page's own tokens when it has them.
+  if (!document.getElementById('studio-standin-css')) {
+    const css = document.createElement('style'); css.id = 'studio-standin-css';
+    css.textContent = [
+      '.studio-standin{position:absolute;inset:0;overflow:hidden}',
+      '.studio-standin video{display:block;width:100%;height:100%;object-fit:cover}',
+      '.studio-standin .si-cue{position:absolute;left:50%;bottom:calc(var(--s-3,24px) + env(safe-area-inset-bottom,0px));display:flex;align-items:center;gap:var(--s-1,8px);height:32px;padding:0 var(--s-2,16px);',
+      "border:1px solid var(--c-rule-hi,rgba(255,255,255,.10));border-radius:999px;background:rgba(14,16,16,.72);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);overflow:hidden;",
+      "color:var(--c-secondary,#96a8aa);font:400 11px/1 var(--f-meta,'D-DIN Condensed','SF Pro Display',-apple-system,sans-serif);letter-spacing:var(--ls-stencil,.20em);text-transform:uppercase;",
+      'opacity:0;transform:translate(-50%,8px);pointer-events:none;transition:opacity .4s var(--ease,cubic-bezier(.16,1,.3,1)),transform .4s var(--ease,cubic-bezier(.16,1,.3,1))}',
+      '.studio-standin .si-cue.on{opacity:1;transform:translate(-50%,0)}',
+      '.studio-standin .si-cue.nudge{animation:si-nudge .5s var(--spring,cubic-bezier(.34,1.56,.64,1))}',
+      '.studio-standin .si-ring{flex:none;width:12px;height:12px;border:1.5px solid rgba(91,160,164,.25);border-top-color:var(--c-accent,#5ba0a4);border-radius:50%;animation:si-spin .9s linear infinite}',
+      '.studio-standin .si-pct{min-width:3ch;color:var(--c-accent-hi,#7ec8cc);text-align:right;font-variant-numeric:tabular-nums}',
+      '.studio-standin .si-bar{position:absolute;left:0;right:0;bottom:0;height:1px;background:var(--c-accent,#5ba0a4);transform-origin:0 50%;transform:scaleX(0);transition:transform .3s var(--ease,cubic-bezier(.16,1,.3,1))}',
+      '@keyframes si-spin{to{transform:rotate(360deg)}}',
+      '@keyframes si-nudge{30%{transform:translate(-50%,-4px)}}',
+      '@media (prefers-reduced-motion:reduce){.studio-standin .si-ring{animation:none;border-top-color:var(--c-accent,#5ba0a4)}.studio-standin .si-cue{transition:opacity .2s}.studio-standin .si-cue.nudge{animation:none}}'
+    ].join('\n');
+    document.head.append(css);
+  }
+
+  // the video goes in the viewer's poster slot, so it fills the viewer and sits under whatever the viewer shows once the model is ready
+  const box = document.createElement('div'); box.className = 'studio-standin'; box.setAttribute('slot', 'poster');
+  const video = document.createElement('video');
+  video.muted = video.defaultMuted = true; video.loop = true; video.playsInline = true; video.autoplay = !still;
+  video.preload = still ? 'metadata' : 'auto'; video.tabIndex = -1; video.setAttribute('aria-hidden', 'true');
+  if (si.poster) video.poster = si.poster;
+  [['webm', 'video/webm'], ['video', 'video/mp4']].forEach(([key, type]) => {
+    if (si[key]) { const src = document.createElement('source'); src.src = si[key]; src.type = type; video.append(src); }
+  });
+
+  // the small "Loading 3D" label, with the model's real download progress
+  const cue = document.createElement('div'); cue.className = 'si-cue'; cue.setAttribute('role', 'status');
+  const ring = document.createElement('span'); ring.className = 'si-ring'; ring.setAttribute('aria-hidden', 'true');
+  const label = document.createElement('span'); label.textContent = si.cue;
+  const pct = document.createElement('span'); pct.className = 'si-pct';
+  const bar = document.createElement('span'); bar.className = 'si-bar'; bar.setAttribute('aria-hidden', 'true');
+  cue.append(ring, label, pct, bar);
+  box.append(video, cue); el.append(box);
+  const cueTimer = setTimeout(() => cue.classList.add('on'), 500);            // not for a model that arrives straight away
+  el.addEventListener('progress', e => {
+    const p = e.detail && e.detail.totalProgress;
+    if (isFinite(p)) { pct.textContent = Math.round(p * 100) + '%'; bar.style.transform = 'scaleX(' + p + ')'; }
+  });
+  box.addEventListener('pointerdown', () => { cue.classList.remove('nudge'); void cue.offsetWidth; cue.classList.add('nudge'); });   // someone dragging the video: point at the label
+
+  if (!still) { const q = video.play && video.play(); if (q && q.catch) q.catch(() => {}); }   // blocked autoplay just leaves the first frame showing
+
+  // where the video is, as a shot number and the seconds into it
+  const where = () => {
+    const v = !video.paused && video.readyState >= 2 ? video.currentTime : 0;   // a video that could not start stays on its first frame
+    const s = (((v - lead) % loop) + loop) % loop;
+    return { i: Math.floor(s / L) % N, t: s % L };
+  };
+  const at = w => w.i * L + w.t;
+  // put the live camera where the video is (unless it is already within a moment of it)
+  const sync = force => {
+    const a = where(), b = cam.where();
+    const gap = b ? ((at(a) - at(b) + loop / 2) % loop + loop) % loop - loop / 2 : Infinity;
+    if (force || Math.abs(gap) > 0.15) cam.startAt(a.i, a.t);
+  };
+
+  let done = false, failed = false, late = 0;
+  const finish = () => {
+    if (done || failed) return; done = true; clearTimeout(cueTimer); clearTimeout(late);
+    sync(false);
+    cue.classList.remove('on');
+    if (el.dismissPoster) { try { el.dismissPoster(); } catch (_) {} }       // does nothing if the viewer has already shown the model
+    setTimeout(() => { video.pause(); box.remove(); }, 1400);
+  };
+  el.addEventListener('load', () => {
+    if (done || failed) return;
+    sync(true);                                                               // the camera starts under the video, in step with it
+    late = setTimeout(finish, 4000);                                          // in case the viewer never reports that it is showing the model
+  });
+  el.addEventListener('model-visibility', e => { if (e.detail && e.detail.visible) finish(); });
+  el.addEventListener('error', () => { failed = true; clearTimeout(cueTimer); cue.classList.remove('on'); });   // no model: the video stays up
+
+  // if none of the video files can be loaded, drop the video and run the plain camera
+  let bad = 0; const nSrc = video.querySelectorAll('source').length;
+  video.addEventListener('error', e => { if (e.target !== video && ++bad < nSrc) return; if (!done) { api.remove(); cam.start(); } }, true);
+
+  api.active = true; api.video = video; api.where = where;
+  api.remove = () => { done = true; clearTimeout(cueTimer); clearTimeout(late); video.pause(); box.remove(); };
+  // the same loop in any other box, for example behind a static fallback image on a device that cannot run the model
+  api.fallback = container => {
+    const v = video.cloneNode(true);
+    v.muted = v.defaultMuted = true; v.loop = true; v.playsInline = true;
+    v.style.cssText = 'display:block;width:100%;height:100%;object-fit:cover';
+    container.append(v);
+    const q = v.play && v.play(); if (q && q.catch) q.catch(() => {});
+    return v;
+  };
+  return api;
+}
+</script>
+<script>
 (() => {
   const $ = id => document.getElementById(id), mv = $('mv'), panel = $('rot-panel'), btn = $('rotate-btn');
   const n = (x, d = 2) => +(+x).toFixed(d);
-  const st = { style: 'circle', shot: 6, pan: 12, panSpeed: 2, transition: 'cut', order: 'sequence', side: 1, shots: [] };   // shots are measured from the car's nose, so they follow the car when it turns
+  const st = { style: 'circle', shot: 6, pan: 12, panSpeed: 2, transition: 'cut', order: 'sequence', side: 1, shots: [], standIn: true, frame: '720' };   // shots are measured from the car's nose, so they follow the car when it turns
   const HINT = 'Works with any model-viewer. The settings sit in CONFIG at the top of the script.';
   const DESC = {
     circle: 'Turns the car on the spot at a steady speed. With Lock car on, the camera orbits the car instead.',
@@ -2218,6 +2373,34 @@ function studioAutoCamera(el, options) {
   const cine = studioAutoCamera(mv, { mode: 'cinematic', autoStart: false, respectReducedMotion: false, shot: st.shot, pan: st.pan, panSpeed: st.panSpeed, transition: st.transition, order: st.order, shots: absShots });
   const circleOn = () => !!(window.rig && rig.spin);
   const running = () => circleOn() || cine.running;
+
+  /* ── stand-in video: the recording and its controls (the recorder itself is further down) ── */
+  const $si = { msg: $('si-msg'), bar: $('si-bar'), rec: $('si-rec') };
+  const SI_HINT = 'Exporting the model-viewer code records the shots as a loop video and saves it with the code. Nothing else to do.';
+  let take = null;                      // the last recording: { blob, ext, poster, posterExt, secs, w, h }
+  let recording = false, cancel = false, siTimer = 0;
+  const GLIDE_S = 1.6;                  // seconds a glide between two angles takes (the figure studioAutoCamera() uses)
+  const sidesFor = k => Array.from({ length: k }, (_, i) => i % 2 ? -1 : 1);   // the camera drifts one way in a shot, then the other in the next
+  const baseName = () => String((window.rig && rig.entry && rig.entry.name) || 'hero').replace(/[^\w.-]+/g, '-');
+  const videoPath = ext => 'assets/videos/' + baseName() + '-loop.' + ext;
+  const posterPath = ext => 'assets/videos/' + baseName() + '-poster.' + ext;
+  const sigNow = () => JSON.stringify([absShots(), st.shot, st.pan, st.panSpeed, st.transition, st.frame]);
+  const leadFor = () => st.transition === 'glide' ? GLIDE_S : 0;
+  const siOn = () => st.standIn && st.style === 'cinematic' && st.shots.length > 0;
+
+  function siSay(t, hold = 5000) { $si.msg.textContent = t; clearTimeout(siTimer); if (hold) siTimer = setTimeout(siUi, hold); }
+  function siUi() {                     // keep the stand-in controls in step with the panel
+    const ok = st.style === 'cinematic' && st.shots.length > 0;
+    cine.update({ sides: st.standIn && ok ? sidesFor(st.shots.length) : null });   // with a stand-in the preview drifts the same ways as the video
+    $('si-on').classList.toggle('active', st.standIn); $('si-on').setAttribute('aria-pressed', String(st.standIn));
+    for (const [id, key] of [['si-720', '720'], ['si-1080', '1080'], ['si-win', 'win']]) $(id).classList.toggle('active', st.frame === key);
+    $si.rec.textContent = recording ? 'Cancel' : 'Record & save video';
+    $si.rec.disabled = !recording && !ok;
+    if (recording) return;
+    $si.msg.textContent = !ok ? 'Add at least one shot to record a loop.'
+      : take ? 'Last video: ' + n(take.secs, 1) + ' s, ' + take.w + ' \u00D7 ' + take.h + ', ' + (take.blob.size / 1048576).toFixed(1) + ' MB.'
+      : SI_HINT;
+  }
 
   function ui() {
     if (circleOn() && cine.running) cine.stop();      // a preset or bundle can switch the car spin on
@@ -2244,6 +2427,7 @@ function studioAutoCamera(el, options) {
     $('shot-left').classList.toggle('active', st.side === 1);
     $('shot-right').classList.toggle('active', st.side === -1);
     drawShots();
+    siUi();
   }
 
   /* ── set shots ── */
@@ -2408,13 +2592,15 @@ function studioAutoCamera(el, options) {
   $('hdri-lock').addEventListener('click', () => setTimeout(() => { if ($('hdri-lock').classList.contains('active') && cine.running) stop(); }));
 
   /* ── the script for other pages ── */
-  function build({ selector = 'model-viewer', tags = true, indent = '', lead = false } = {}) {
+  function build({ selector = 'model-viewer', tags = true, indent = '', lead = false, withStandIn = false } = {}) {
     const style = st.style, speed = window.rig ? rig.speed : 3;
+    const si = take && (withStandIn || st.standIn) && style === 'cinematic' && st.shots.length > 0;
     const lines = [
       `// Studio auto-camera (${style})`,
       style === 'cinematic' ? '// The camera drifts slowly, then cuts to a new angle. Its height and distance stay as they are.'
                             : '// The camera orbits the model at a steady speed. Its height and distance stay as they are.',
       '// It pauses while someone drags or zooms, then carries on from where they left it.',
+      ...(si ? ['// A recording of the shots plays while the 3D model loads, then the live camera carries on from the same moment.'] : []),
       '(() => {',
       '  const CONFIG = {',
       `    selector: '${selector}',   // which model-viewers to animate (a CSS selector)`,
@@ -2426,14 +2612,23 @@ function studioAutoCamera(el, options) {
       '    shots: [' + (st.shots.length ? '   // cinematic: set shots, played in turn (theta and phi in degrees, radius in metres). Empty = random angles' : '],   // cinematic: set shots. Empty = random angles'),
       ...(st.shots.length ? [...absShots().map((s, i) => `      { theta: ${n(wrap(s.theta), 1)}, phi: ${n(s.phi, 1)}, radius: ${n(s.radius, 2)}${isFinite(s.fov) ? ', fov: ' + n(s.fov, 1) : ''} }${i < st.shots.length - 1 ? ',' : ''}   // ${String(st.shots[i].label || 'Shot ' + (i + 1)).replace(/[^\w .\/+-]/g, '')}`), '    ],'] : []),
       `    order: '${st.order}',   // cinematic with set shots: 'sequence' (in order) or 'shuffle'`,
+      ...(si ? siConfig() : []),
       `    speed: ${n(speed)},   // circle: degrees per second`,
       '    hold: 1200,   // milliseconds to wait after a visitor lets go',
       '    respectReducedMotion: true   // stay still for visitors who ask their device for less motion',
       '  };',
       '',
       ...studioAutoCamera.toString().split('\n').map(l => '  ' + l),
+      ...(si ? ['', ...studioStandIn.toString().split('\n').map(l => '  ' + l)] : []),
       '',
-      '  const run = () => document.querySelectorAll(CONFIG.selector).forEach(el => studioAutoCamera(el, CONFIG));',
+      ...(si ? [
+        '  const run = () => document.querySelectorAll(CONFIG.selector).forEach(el => {',
+        '    const cam = studioAutoCamera(el, Object.assign({}, CONFIG, { autoStart: false }));   // the stand-in starts it once the model is ready',
+        '    studioStandIn(el, cam, CONFIG);',
+        '  });'
+      ] : [
+        '  const run = () => document.querySelectorAll(CONFIG.selector).forEach(el => studioAutoCamera(el, CONFIG));'
+      ]),
       "  customElements.whenDefined('model-viewer').then(() => document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', run) : run());",
       '})();'
     ];
@@ -2464,6 +2659,106 @@ function studioAutoCamera(el, options) {
     say('Saved studio-auto-camera.js');
   };
 
+  /* ── stand-in video: record the shots from this viewer, then save the video with a script that hands over to the live camera ── */
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  const frames2 = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+
+  // the lines the exported CONFIG gains when a stand-in is included
+  const siConfig = () => {
+    const ext = take ? take.ext : 'mp4', pe = take ? take.posterExt : 'webp';
+    return [
+      '    sides: [' + sidesFor(st.shots.length).join(', ') + '],   // cinematic with set shots: which way the camera drifts in each shot (1 or -1). Fixed, so the live camera matches the video',
+      '    standIn: {   // a recording of the shots that plays while the 3D model loads, then hands over to the live camera',
+      (ext === 'mp4' ? "      video: '" : "      webm: '") + videoPath(ext) + "',   // the loop video, saved next to this code when you exported it",
+      "      poster: '" + posterPath(pe) + "',   // its first frame, shown before the video starts",
+      '      lead: ' + leadFor() + ',   // seconds of the loop that come before shot 1 starts (the glide in)',
+      "      cue: 'Loading 3D'   // the small label shown while the model downloads",
+      '    },'
+    ];
+  };
+
+  const toast = t => {                  // a small notice that shows even when the panels are closed
+    let el = document.getElementById('si-toast');
+    if (!t) { if (el) el.remove(); return; }
+    if (!el) { el = Object.assign(document.createElement('div'), { id: 'si-toast', role: 'status' });
+      el.style.cssText = 'position:fixed;left:50%;top:16px;transform:translateX(-50%);z-index:99999;padding:8px 14px;border-radius:999px;background:rgba(14,16,16,.85);color:#cfe;font:12px system-ui,sans-serif;pointer-events:none';
+      document.body.append(el); }
+    el.textContent = t;
+  };
+  async function record() {
+    if (recording) { cancel = true; return; }
+    const canvas = mv.shadowRoot && mv.shadowRoot.querySelector('canvas');
+    if (!mv.loaded) return siSay('Load a model first.');
+    if (st.style !== 'cinematic' || !st.shots.length) return siSay('Add at least one shot in Cinematic first.');
+    if (!canvas || !canvas.captureStream || typeof MediaRecorder === 'undefined') return siSay('This browser cannot record the viewer. Try Chrome, Edge or Safari.');
+    const type = ['video/mp4;codecs=avc1.640028', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'].find(t => MediaRecorder.isTypeSupported(t)) || '';
+    const wasRunning = cine.running, wrap = $('viewer-wrap'), keep = wrap.style.cssText, before = { orbit: mv.getCameraOrbit(), fov: mv.getFieldOfView() };
+    const N = st.shots.length, L = Math.max(1, st.shot), secs = N * L, lead = leadFor();
+    const sig = sigNow();
+    recording = true; cancel = false; take = null;
+    document.body.classList.add('recording'); siUi();
+    try {
+      // a fixed frame (a box of the chosen size in the middle of the window), so the video has the same shape on every machine
+      if (st.frame !== 'win') {
+        const w = st.frame === '1080' ? 1920 : 1280, dpr = window.devicePixelRatio || 1;
+        Object.assign(wrap.style, { inset: 'auto', left: '50%', top: '50%', width: w / dpr + 'px', height: w * 9 / 16 / dpr + 'px', transform: 'translate(-50%,-50%)' });
+      }
+      if (window.rig && rig.spin) rig.setSpin(false);
+      cine.stop();
+      cine.update({ mode: 'cinematic', order: 'sequence', sides: sidesFor(N) });
+      await wait(450);                                                      // let the viewer settle at the new size
+      cine.startAt(lead ? N - 1 : 0, lead ? L - lead : 0);                 // with a glide, begin in the tail of the last shot so the loop joins up
+      await frames2();
+      const poster = await new Promise(r => canvas.toBlob(r, 'image/webp', 0.88));
+      const chunks = [], mr = new MediaRecorder(canvas.captureStream(60), { ...(type ? { mimeType: type } : {}), videoBitsPerSecond: Math.min(6e6, canvas.width * canvas.height * 2.5) });
+      mr.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+      const stopped = new Promise(r => { mr.onstop = r; });
+      mr.start(500);
+      const t0 = performance.now();
+      $si.bar.classList.add('on');
+      while (!cancel && performance.now() - t0 < secs * 1000) {
+        const e = (performance.now() - t0) / 1000;
+        $si.bar.firstElementChild.style.transform = 'scaleX(' + Math.min(1, e / secs) + ')';
+        $si.msg.textContent = 'Recording ' + Math.floor(e) + ' / ' + n(secs, 0) + ' s. Esc or Cancel stops it.';
+        toast('Recording loop video ' + Math.floor(e) + ' / ' + n(secs, 0) + ' s. Esc cancels.');
+        await wait(100);
+      }
+      mr.stop(); await stopped;
+      if (!cancel && chunks.length) take = { blob: new Blob(chunks, { type: mr.mimeType || type }), ext: /mp4/.test(mr.mimeType || type) ? 'mp4' : 'webm',
+        poster, posterExt: poster && poster.type === 'image/webp' ? 'webp' : 'png', secs, w: canvas.width, h: canvas.height, sig };
+    } catch (err) { siSay('Recording failed: ' + (err && err.message || err), 8000); }
+    finally {
+      cine.stop();
+      wrap.style.cssText = keep; document.body.classList.remove('recording');
+      mv.cameraOrbit = before.orbit.theta + 'rad ' + before.orbit.phi + 'rad ' + before.orbit.radius + 'm'; mv.fieldOfView = before.fov + 'deg'; mv.jumpCameraToGoal();
+      $si.bar.classList.remove('on'); recording = false; toast('');
+      if (wasRunning && !cancel) start('cinematic');
+      if (take) st.standIn = true;                                          // a recording is there to be used
+      ui();
+    }
+  }
+
+  const download = (blob, name) => { const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: name });
+    document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 8000); };
+  // saves the video and its first frame under the names the exported code expects
+  async function saveTake() {
+    if (!take) return;
+    download(take.blob, videoPath(take.ext).split('/').pop());
+    if (take.poster) { await wait(400); download(take.poster, posterPath(take.posterExt).split('/').pop()); }
+  }
+  // used by the code export: record if there is no up-to-date loop video yet. Returns true when one is ready.
+  async function prepare() {
+    if (!siOn()) return false;
+    if (!take || take.sig !== sigNow()) await record();
+    return !!take && take.sig === sigNow();
+  }
+  const standInFiles = () => take && siOn() && take.sig === sigNow() ? [videoPath(take.ext), posterPath(take.posterExt)] : [];
+
+  $('si-on').onclick = () => { st.standIn = !st.standIn; ui(); siSay(st.standIn ? 'Exports will include a loop video.' : 'Exports will not include a loop video.', 4500); };
+  for (const [id, key] of [['si-720', '720'], ['si-1080', '1080'], ['si-win', 'win']]) $(id).onclick = () => { st.frame = key; siUi(); };
+  $si.rec.onclick = async () => { if (recording) { cancel = true; return; } await record(); if (take) { await saveTake(); siSay('Saved the loop video and its first frame. Put them in assets/videos/.', 6000); } };
+  addEventListener('keydown', e => { if (e.key === 'Escape' && recording) cancel = true; });
+
   /* ── presets: the cinematic script rides along in the live code block, and loads back from a saved .txt ── */
   const presetScript = () => cine.running && st.style === 'cinematic' ? build({ selector: '#mini-viewer', indent: '    ', lead: true }) : '';
   // the tilt, distance and lens spread of the set shots, so the exported tag's limits do not clamp them
@@ -2472,11 +2767,11 @@ function studioAutoCamera(el, options) {
     const lo = k => Math.min(...st.shots.map(s => +s[k])), hi = k => Math.max(...st.shots.map(s => +s[k])), fs = st.shots.map(s => +s.fov).filter(isFinite);
     return { phi: [lo('phi'), hi('phi')], r: [lo('radius'), hi('radius')], fov: fs.length ? [Math.min(...fs), Math.max(...fs)] : null };
   };
-  const shotsState = () => ({ order: st.order, side: st.side, shots: st.shots.map(cloneShot) });
+  const shotsState = () => ({ order: st.order, side: st.side, standIn: st.standIn, shots: st.shots.map(cloneShot) });
   const restoreShots = s => {
     st.shots = Array.isArray(s?.shots) ? s.shots.filter(x => x && isFinite(x.az) && isFinite(x.phi) && isFinite(x.radius)).map(cloneShot) : [];
     sel = -1;
-    st.order = s?.order === 'shuffle' ? 'shuffle' : 'sequence'; st.side = s?.side === -1 ? -1 : 1;
+    st.order = s?.order === 'shuffle' ? 'shuffle' : 'sequence'; st.side = s?.side === -1 ? -1 : 1; st.standIn = !!s?.standIn;
     cine.update({ order: st.order }); ui();
   };
   function importFrom(text) {
@@ -2489,6 +2784,7 @@ function studioAutoCamera(el, options) {
     Object.assign(st, { shot, pan, panSpeed: num('panSpeed', Math.max(0.5, n(pan / shot, 1))), transition: tr ? tr[1] : st.transition });
     const blk = /\bshots: \[([\s\S]*?)\n?\s*\],/.exec(cfg), ord = /order: '(sequence|shuffle)'/.exec(cfg);
     if (ord) st.order = ord[1];
+    st.standIn = /\n\s*standIn:\s*\{/.test(cfg);
     st.shots = []; sel = -1;
     if (blk) for (const s of blk[1].matchAll(/\{\s*theta:\s*(-?[\d.]+),\s*phi:\s*(-?[\d.]+),\s*radius:\s*(-?[\d.]+)(?:,\s*fov:\s*(-?[\d.]+))?\s*\},?[ \t]*(?:\/\/ *([^\n]*))?/g))
       st.shots.push({ label: (s[5] || '').trim() || 'Shot ' + (st.shots.length + 1), az: n(wrap(+s[1] - frontDeg()), 1), phi: +s[2], radius: +s[3], ...(s[4] ? { fov: +s[4] } : {}) });
@@ -2496,7 +2792,7 @@ function studioAutoCamera(el, options) {
     start('cinematic'); cine.interrupt();
   }
 
-  window.autoRotate = { sync: ui, start, stop, close: () => setOpen(false), exportScript: build, presetScript, importFrom, range, shotsState, restoreShots, get running() { return running(); }, get style() { return st.style; } };
+  window.autoRotate = { standIn: { record, prepare, saveTake, files: standInFiles, state: () => ({ take, recording, on: st.standIn, frame: st.frame }) }, sync: ui, start, stop, close: () => setOpen(false), exportScript: build, presetScript, importFrom, range, shotsState, restoreShots, get running() { return running(); }, get style() { return st.style; } };
   $('rot-msg').textContent = HINT;
   ui();
 })();
