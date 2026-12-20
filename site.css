@@ -683,7 +683,10 @@ model-viewer#mini-viewer::part(default-ar-button) {
 }
 
 .hero-poster {
-  position: absolute; inset: 0; width: 100%; height: 100%;
+  /* 1px shorter than the hero on purpose: Chrome ignores an image that covers the ENTIRE viewport
+     for LCP (treats it as a background), so a full-bleed poster never counts. The missing bottom
+     row sits under the darkest part of the vignette and shows the viewer's dark background. */
+  position: absolute; top: 0; left: 0; width: 100%; height: calc(100% - 1px);
   object-fit: cover; display: block; pointer-events: none;
   transition: opacity 0.9s var(--ease);
 }

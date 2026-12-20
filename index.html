@@ -61,6 +61,14 @@
 <meta name="theme-color" content="#edeeed" media="(prefers-color-scheme: light)">
 
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<!-- Draco geometry decoder: model-viewer fetches these from gstatic only AFTER the GLB finishes
+     (HAR: wrapper at ~1.26s, wasm at ~1.31s, GLB done ~1.14s). Starting them now removes that wait. -->
+<link rel="preconnect" href="https://www.gstatic.com" crossorigin>
+<link rel="preload" as="fetch" href="https://www.gstatic.com/draco/versioned/decoders/1.5.6/draco_wasm_wrapper.js" crossorigin fetchpriority="low">
+<link rel="preload" as="fetch" href="https://www.gstatic.com/draco/versioned/decoders/1.5.6/draco_decoder.wasm" crossorigin fetchpriority="low">
+<!-- three.js is pulled in through the importmap and was only discovered at ~0.5s -->
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.183.2/build/three.module.min.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.183.2/build/three.core.min.js">
 
 <!-- Critical fonts first — highest priority, LCP text is set in these faces -->
 <link rel="preload" as="font" type="font/woff2" href="assets/fonts/d-dincondensed-webfont.woff2" crossorigin fetchpriority="high">
@@ -613,7 +621,7 @@
        aria-label="Protected Work — password-protected client and internship projects available on request (opens in new tab)"
        style="background:#070809;">
       <div class="proj-img proj-img--protected" role="img" aria-label="Protected work background" aria-hidden="true"
-           data-bg="https://raw.githubusercontent.com/kieranjgreen18-cyber/KieranGreen/refs/heads/main/assets/images/CC_Final%20Presentation_0272.webp"></div>
+           data-bg="assets/images/CC_Final%20Presentation_0272.webp"></div>
       <div class="proj-veil"  aria-hidden="true"></div>
       <div class="proj-line"  aria-hidden="true"></div>
       <div class="proj-ghost proj-ghost--protected" aria-hidden="true">05</div>
