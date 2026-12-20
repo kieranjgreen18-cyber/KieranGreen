@@ -871,7 +871,7 @@ class Hero3DContainer {
         if (this._fpsDegraded) {
           // Viewer src was cleared when degrading — restore it for the AR session.
           // The viewer stays hidden (the AR overlay takes the full screen).
-          this._viewer.src = 'assets/models/minisite.glb';
+          this._viewer.src = window.__GLB || 'assets/models/minisite.glb';
           this._viewer.addEventListener('load', () => {
             if (this._viewer.canActivateAR) this._viewer.activateAR();
           }, { once: true });
@@ -1041,7 +1041,7 @@ class Hero3DContainer {
     if (m360) m360.style.display = '';
     this._viewer.addEventListener('camera-change', this._onViewerCameraChange);
     this._viewer.style.display = '';
-    try { this._viewer.src = 'assets/models/minisite.glb'; } catch(e) { /* non-fatal */ }
+    try { this._viewer.src = window.__GLB || 'assets/models/minisite.glb'; } catch(e) { /* non-fatal */ }
   }
 
   /** Lighting / backdrop finished loading — restart the settle window so the
