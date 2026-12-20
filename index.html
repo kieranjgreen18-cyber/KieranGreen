@@ -60,34 +60,40 @@
 <meta name="theme-color" content="#080909" media="(prefers-color-scheme: dark)">
 <meta name="theme-color" content="#edeeed" media="(prefers-color-scheme: light)">
 
-<!-- DNS prefetch for third-party resources loaded early -->
-<link rel="dns-prefetch" href="https://ajax.googleapis.com">
-<link rel="preconnect" href="https://ajax.googleapis.com" crossorigin>
+<!-- All 3D code (model-viewer, effects, three.js) comes from jsDelivr -->
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 
 <!-- Critical fonts first — highest priority, LCP text is set in these faces -->
 <link rel="preload" as="font" type="font/woff2" href="assets/fonts/d-dincondensed-webfont.woff2" crossorigin fetchpriority="high">
 <link rel="preload" as="font" type="font/woff2" href="assets/fonts/d-din-webfont.woff2" crossorigin fetchpriority="high">
-<!-- Preconnect for third-party image hosts so DNS + TLS is ready before images are needed -->
-<link rel="preconnect" href="https://raw.githubusercontent.com" crossorigin>
-<!-- Preload the first About panel images (panel 0 / intro portrait, saab) so they
-     don't pop in when the About stage first becomes active -->
-<link rel="preload" as="image" href="assets/images/portrait.webp" fetchpriority="low">
-<link rel="preload" as="image" href="assets/images/saab.webp" fetchpriority="low">
-<!-- 3D Model Viewer — type="module" is inherently deferred (non-blocking). Placed
-     after font preloads so fonts win the initial bandwidth race on slow connections.
-     The custom element will be defined well before the veil lifts and the hero is
-     interactive. -->
+<!-- Hero poster: the LCP image. Shown instantly, faded out once the 3D model is ready. -->
+<link rel="preload" as="image" href="assets/images/miniheroheader.webp" fetchpriority="high">
+<!-- 3D Model Viewer — the importmap stays here, but the two module scripts are injected
+     after window 'load' (see below) so the poster paints first and the 3D code never
+     competes with fonts, CSS or the poster for bandwidth. -->
 <script type="importmap">{"imports":{"three":"data:text/javascript,export*from'https://cdn.jsdelivr.net/npm/three@0.183.2/build/three.module.min.js';export const LuminanceFormat=1024"}}</script>
-<script type="module" src="https://cdn.jsdelivr.net/npm/@google/model-viewer@4.4.0/dist/model-viewer-module.min.js"></script>
-<script type="module" src="https://cdn.jsdelivr.net/npm/@google/model-viewer-effects@1.5.0/dist/model-viewer-effects.min.js"></script>
+<script>
+  addEventListener('load', function () {
+    var go = function () {
+      ['https://cdn.jsdelivr.net/npm/@google/model-viewer@4.4.0/dist/model-viewer-module.min.js',
+       'https://cdn.jsdelivr.net/npm/@google/model-viewer-effects@1.5.0/dist/model-viewer-effects.min.js']
+        .forEach(function (src) {
+          var s = document.createElement('script');
+          s.type = 'module'; s.src = src;
+          document.head.appendChild(s);
+        });
+    };
+    'requestIdleCallback' in window ? requestIdleCallback(go, { timeout: 2000 }) : setTimeout(go, 300);
+  });
+</script>
 <!-- GLB preload: fetchpriority="low" so it queues behind fonts and stylesheet
      on the initial connection. The model-viewer script is deferred and the veil
      animation buys ~800 ms — plenty of time for the GLB to land without blocking
      the LCP element (hero text). The HDR is fetched opportunistically in JS init. -->
-<link rel="preload" as="fetch" href="assets/models/minisite.glb" fetchpriority="low">
+<link rel="preload" as="fetch" href="assets/models/minisite.glb" fetchpriority="low" crossorigin>
 
-<link rel="preload" as="style" href="site.css">
 <link rel="stylesheet" href="site.css">
+<noscript><style>#veil{display:none}.hero-text{opacity:1;transform:none}.hero-h1 .word{opacity:1;transform:none}</style></noscript>
 </head>
 <body>
 
@@ -149,7 +155,7 @@
 <section class="hero" id="top" aria-labelledby="hero-heading">
 
   <!-- post-processing needs the model-viewer-effects script and an import map for "three" (as in the page head) -->
-  <!-- needs: assets/images/env_2k.hdr (lighting), env_1k.hdr + sky_4k.jpg (touch devices), sky_4k.jpg (backdrop) -->
+  <!-- needs: assets/images/env_2k.hdr (lighting), env_1k.hdr + sky_4k.jpg (touch devices), sky_8k.jpg (backdrop) -->
   <model-viewer
     id="mini-viewer"
     src="assets/models/minisite.glb"
@@ -157,7 +163,7 @@
     camera-controls
     disable-pan
     environment-image="assets/images/env_2k.hdr"
-    skybox-image="assets/images/sky_4k.jpg"
+    skybox-image="assets/images/sky_8k.jpg"
     skybox-height="3.265m"
     camera-orbit="168.28deg 90.5deg 15.55m"
     camera-target="2.603m 1.512m 2.316m"
@@ -187,7 +193,7 @@
   <script>
     // Touch devices: 1K lighting map, 4K backdrop (~1.4 MB, ~45 MB of GPU memory) and no SSAO.
     // Runs synchronously while the page is still parsing — before model-viewer's module
-    // script upgrades the element — so phones never download the 2K map or the 4k backdrop.
+    // script upgrades the element — so phones never download the 2K map or the 8K backdrop.
     (function () {
       var v = document.getElementById('mini-viewer');
       if (!v || !window.matchMedia('(pointer: coarse)').matches) return;
@@ -385,6 +391,10 @@
   </script>
 
 
+  <!-- Static poster — the LCP element. Sits above the viewer until the model is ready,
+       then Hero3DContainer fades it out and removes it. -->
+  <img class="hero-poster" src="assets/images/miniheroheader.webp" alt="" fetchpriority="high" decoding="async">
+
   <div class="hero-vignette" aria-hidden="true"></div>
 
   <!-- Text block — bottom left -->
@@ -484,7 +494,8 @@
        aria-label="Benedetto x SCAD Guitar — ergonomic guitar redesign in collaboration with Benedetto Guitars, 2026"
        style="background:#080909;">
       <div class="proj-img" role="img" aria-label="Benedetto x SCAD ergonomic guitar hero render"
-           style="background-image:url('assets/images/benehero.webp');background-position:center 30%;"></div>
+           data-bg="assets/images/benehero.webp"
+           style="background-position:center 30%;"></div>
       <div class="proj-veil"       aria-hidden="true"></div>
       <div class="proj-line"       aria-hidden="true"></div>
       <div class="proj-ghost"      aria-hidden="true">01</div>
@@ -516,7 +527,8 @@
        aria-label="3D Printed Car — Mini Clubman surface modeled in Rhino 3D and produced as an FDM print, 2025"
        style="background:#0a0806;">
       <div class="proj-img" role="img" aria-label="3D printed Mini Clubman surface model render"
-           style="background-image:url('assets/images/minihero.webp');background-position:center 30%;"></div>
+           data-bg="assets/images/minihero.webp"
+           style="background-position:center 30%;"></div>
       <div class="proj-veil"  aria-hidden="true"></div>
       <div class="proj-line"  aria-hidden="true"></div>
       <div class="proj-ghost" aria-hidden="true">02</div>
@@ -601,7 +613,8 @@
     <a href="https://kgreen52.myportfolio.com/" target="_blank" rel="noopener noreferrer" class="proj proj--protected"
        aria-label="Protected Work — password-protected client and internship projects available on request (opens in new tab)"
        style="background:#070809;">
-      <div class="proj-img proj-img--protected" role="img" aria-label="Protected work background" aria-hidden="true"></div>
+      <div class="proj-img proj-img--protected" role="img" aria-label="Protected work background" aria-hidden="true"
+           data-bg="https://raw.githubusercontent.com/kieranjgreen18-cyber/KieranGreen/refs/heads/main/assets/images/CC_Final%20Presentation_0272.webp"></div>
       <div class="proj-veil"  aria-hidden="true"></div>
       <div class="proj-line"  aria-hidden="true"></div>
       <div class="proj-ghost proj-ghost--protected" aria-hidden="true">05</div>
@@ -664,8 +677,8 @@
       </div>
       <div class="col-left">
         <div class="intro-portrait-wrap">
-          <!-- Panel 0 is the first visible panel — load eagerly -->
-          <img src="assets/images/portrait.webp" alt="Portrait of Kieran Green, industrial designer" loading="eager" decoding="async">
+          <!-- data-src: fetched by AboutContainer (idle warm-up, or on entering About) -->
+          <img data-src="assets/images/portrait.webp" alt="Portrait of Kieran Green, industrial designer" decoding="async">
         </div>
         <div class="intro-portrait-vignette" aria-hidden="true"></div>
       </div>
@@ -883,6 +896,21 @@
 
 </main>
 
+<!-- First-paint boot: lifts the veil and reveals the hero text without waiting for
+     site.js to download/parse. site.js (deferred) still owns everything after this. -->
+<script>
+  (function () {
+    requestAnimationFrame(function () {
+      requestAnimationFrame(function () {
+        document.body.classList.add('ready');
+        var v = document.getElementById('veil');
+        if (v) v.classList.add('gone');
+        var t = document.getElementById('hero-text');
+        if (t) t.classList.add('is-revealed');
+      });
+    });
+  })();
+</script>
 <script src="js/site.js" defer></script>
 </body>
 </html>
