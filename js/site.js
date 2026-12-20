@@ -762,6 +762,11 @@ class Hero3DContainer {
     this._t0y         = 0;
     this._t0x         = 0;
     this._tScrolling  = null;
+    this._poster      = null;   // static LCP poster, removed once the model is ready
+    this._posterGone  = false;
+    this._envReady    = false;
+    this._firstEnter  = true;   // index.html's boot script reveals #hero-text on first visit
+    this._warmDone    = false;
 
     // ── Performance monitor state ──────────────────────────────────────
     // Two separate fallback strategies depending on platform:
@@ -837,6 +842,7 @@ class Hero3DContainer {
     this._modelLabel  = root.querySelector('#model-label');
     this._modelHint   = root.querySelector('#model-hint');
     this._errorEl     = root.querySelector('#model-error');
+    this._poster      = root.querySelector('.hero-poster');
     this._nav         = document.getElementById('nav'); // documented exception
 
     if (this._viewer) {
@@ -921,8 +927,13 @@ class Hero3DContainer {
     if (this._heroCounter) { this._heroCounter.style.opacity = ''; this._heroCounter.classList.remove('hide'); }
     // Force a clean re-reveal: strip classes first so re-adding them in the
     // next frame always triggers the entrance transition even on re-entry.
-    [this._heroText, this._heroCounter, this._mobile360, this._modelLabel, this._modelHint]
-      .forEach(el => el?.classList.remove('is-revealed'));
+    // First visit: the inline boot script in index.html already revealed #hero-text
+    // (so LCP never waits on this file) — leave it alone or it would blink off/on.
+    const resetEls = this._firstEnter
+      ? [this._heroCounter, this._mobile360, this._modelLabel, this._modelHint]
+      : [this._heroText, this._heroCounter, this._mobile360, this._modelLabel, this._modelHint];
+    this._firstEnter = false;
+    resetEls.forEach(el => el?.classList.remove('is-revealed'));
     // Re-enable auto-rotate and resume the render loop (was paused on exit).
     if (this._viewer && !this._fpsDegraded) {
       try { this._viewer.play(); } catch(e) { /* non-fatal */ }
@@ -943,14 +954,28 @@ class Hero3DContainer {
     // Preload carousel images during hero idle time so they're decoded before
     // the user scrolls to the carousel. requestIdleCallback avoids competing
     // with the hero entrance animation; the setTimeout fallback covers Safari.
-    if ('requestIdleCallback' in window) {
-      requestIdleCallback(
-        () => this._app._containers.get('carousel')?.preload(),
-        { timeout: 3000 }
-      );
-    } else {
-      setTimeout(() => this._app._containers.get('carousel')?.preload(), 1500);
-    }
+    this._scheduleWarmup();
+  }
+
+  /**
+   * Warm the carousel (then About) image caches — but only AFTER the 3D model has
+   * loaded (or failed), so these downloads never compete with the GLB / HDRI.
+   */
+  _scheduleWarmup() {
+    if (this._warmDone) return;
+    const run = () => {
+      if (this._warmDone) return;
+      this._warmDone = true;
+      const containers = this._app._containers;
+      const idle = (fn, t) => ('requestIdleCallback' in window)
+        ? requestIdleCallback(fn, { timeout: t }) : setTimeout(fn, 800);
+      idle(() => containers.get('carousel')?.preload(), 3000);
+      setTimeout(() => idle(() => containers.get('about')?.preload(), 5000), 2500);
+    };
+    if (!this._viewer || this._fpsViewerLoaded || this._fpsDegraded) { run(); return; }
+    this._viewer.addEventListener('load',  run, { once: true });
+    this._viewer.addEventListener('error', run, { once: true });
+    setTimeout(run, 12000); // safety net (e.g. model-viewer script blocked)
   }
 
   exit() {
@@ -1039,6 +1064,24 @@ class Hero3DContainer {
    *  GPU texture upload isn't judged as poor rendering performance. */
   _onViewerEnvChange() {
     this._fpsReadyAt = performance.now();
+    this._envReady = true;
+    this._maybeHidePoster();
+  }
+
+  /** Fade the poster once BOTH the model and its lighting/backdrop are ready. */
+  _maybeHidePoster() {
+    if (this._fpsViewerLoaded && this._envReady) this._hidePoster();
+  }
+
+  _hidePoster() {
+    const p = this._poster;
+    if (!p || this._posterGone) return;
+    this._posterGone = true;
+    // Two frames so the first real model frame is on screen before the crossfade.
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      p.classList.add('is-hidden');
+      setTimeout(() => p.remove(), 1000);
+    }));
   }
 
   async _onViewerLoad() {
@@ -1046,6 +1089,8 @@ class Hero3DContainer {
     this._fpsReadyAt = performance.now();
     try { await this._viewer.updateComplete; } catch(e) { /* non-fatal */ }
     this._viewer.jumpCameraToGoal();
+    this._maybeHidePoster();
+    setTimeout(() => this._hidePoster(), 4000); // don't wait forever on the backdrop
     // Open the dismiss gate after the fadeUp animation has had time to play
     // so camera-change on init doesn't hide the hint before it appears.
     setTimeout(() => { this._hintReady = true; }, 1800);
@@ -1432,6 +1477,8 @@ class CarouselContainer {
     this._root.classList.add('carousel-active');
     if (this._dotsEl) this._dotsEl.style.opacity = '1';
     this._projs[this._activeIdx].dataset.pos = fromDirection === -1 ? 'prev' : 'next';
+    // Load media for the landing slide + neighbours now, BEFORE the entrance transition.
+    this._projs.forEach((p, i) => { if (Math.abs(i - this._activeIdx) <= 1) this._loadSlideMedia(p); });
     requestAnimationFrame(() => requestAnimationFrame(() => {
       this._setPositions(this._activeIdx, true);
       // Release lock AFTER positions are applied so the first advance is always clean.
@@ -1470,6 +1517,28 @@ class CarouselContainer {
     this._advance(direction);
   }
 
+  /** Apply data-bg / data-src for one slide (idempotent). */
+  _loadSlideMedia(p) {
+    const bgEl = p.querySelector('.proj-img');
+    if (bgEl && bgEl.dataset.bg) {
+      const url = bgEl.dataset.bg;
+      // Queue decode off main thread before setting the CSS property.
+      const decodeImg = new Image();
+      decodeImg.src = url;
+      decodeImg.decode().catch(() => {});
+      bgEl.style.backgroundImage = `url('${url}')`;
+      delete bgEl.dataset.bg;
+    }
+    p.querySelectorAll('img[data-src]').forEach(img => {
+      const src = img.dataset.src;
+      if (src && img.src !== src) {
+        img.src = src;
+        img.removeAttribute('data-src');
+        img.decode().catch(() => {});
+      }
+    });
+  }
+
   _setPositions(idx, animate) {
     const TRANS_MS = this._TRANS_MS;
     this._projs.forEach((p, i) => {
@@ -1493,33 +1562,11 @@ class CarouselContainer {
         p.style.contentVisibility = '';
       }
 
-      // ── Background-image preload: set one slide ahead ─────────────────
-      // CRITICAL FIX: apply data-bg → background-image when the slide reaches
-      // data-pos="next" (one full transition ahead), NOT in enter(). This gives
-      // the browser ~680ms to decode the image before it's ever visible, preventing
-      // the decode+paint hit from landing on the same frame as the CSS transform.
-      if (delta === 1) {
-        const bgEl = p.querySelector('.proj-img');
-        if (bgEl && bgEl.dataset.bg) {
-          const url = bgEl.dataset.bg;
-          // Queue decode off main thread before setting the CSS property.
-          const decodeImg = new Image();
-          decodeImg.src = url;
-          decodeImg.decode().catch(() => {});
-          bgEl.style.backgroundImage = `url('${url}')`;
-          delete bgEl.dataset.bg;
-        }
-        // Also decode the img for the slide that just became "next" (delta===1).
-        // Mirrors the _preloadPanel pattern for <img data-src> elements.
-        p.querySelectorAll('img[data-src]').forEach(img => {
-          const src = img.dataset.src;
-          if (src && img.src !== src) {
-            img.src = src;
-            img.removeAttribute('data-src');
-            img.decode().catch(() => {});
-          }
-        });
-      }
+      // ── Lazy media: previous + active + next slide ────────────────────
+      // Skipped until the carousel is active so init() fetches nothing at page
+      // load. prev is included so scrolling back up from About never shows a
+      // blank slide. Hero idle time warms the cache first (see preload()).
+      if (this._active && delta >= -1 && delta <= 1) this._loadSlideMedia(p);
 
       // ── Character stagger animation ───────────────────────────────────
       if (delta === 0 && animate) {
@@ -1680,10 +1727,7 @@ class AboutContainer {
     requestAnimationFrame(() => this._calcSpacerTop());
     window.addEventListener('resize', this._onResize, { passive: true });
 
-    this._setPanel(0);
-    // Preload panel 1 immediately on init — the user is very likely to scroll
-    // to it and it's cheaper to fetch during idle than on first advance.
-    this._preloadPanel(1);
+    this._setPanel(0); // no image fetches until the section is entered (or warmed from idle)
     this._root.classList.remove('engaged');
   }
 
@@ -1801,8 +1845,11 @@ class AboutContainer {
       }
     }
     // Preload images for this panel AND the next — so they're decoded before arrival.
-    this._preloadPanel(idx);
-    this._preloadPanel(idx + 1);
+    // Skipped at init so nothing downloads at page load.
+    if (this._active || this._preloaded) {
+      this._preloadPanel(idx);
+      this._preloadPanel(idx + 1);
+    }
   }
 
   /**
