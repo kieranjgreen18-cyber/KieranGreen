@@ -824,16 +824,13 @@ strong { color: var(--c-primary); font-weight: 700; }
     <div class="article-main">
 
       <div class="case-copy">
-        <div class="copy-section rev d1">
+        <div class="copy-section rev d2">
           <p class="t-intro">
-            I surface modeled my personal vehicle — a Mini Clubman — in Rhino 3D, then <em>held the result in my hands.</em>
-          </p>
-          <p class="t-copy">
-            A study in translating complex automotive form into a controlled, manufacturable model. Surface and direct modeled, printed in PLA at 1:10 scale.
+            Remodelling my Mini Clubman was a true test of just how far my CAD modeling skills have come over the past year. Upgrading to single-span surfaces, mastering complicated transitions and exploring entirely new approaches to surfacing.
           </p>
         </div>
+      </div>
 
-      <!-- PRINT PHOTOS — front & rear -->
       <div class="article-img rev print-pair">
         <div class="print-pair-grid">
           <div>
@@ -865,7 +862,6 @@ strong { color: var(--c-primary); font-weight: 700; }
         </div>
       </div>
 
-      <!-- IMAGE 01 (process render) -->
       <div class="article-img rev">
         <div class="img-frame r-wide">
           <img
@@ -880,21 +876,21 @@ strong { color: var(--c-primary); font-weight: 700; }
           <span class="t-label" style="color:var(--c-muted)">Rhino 3D </span>
         </div>
       </div>
-         
+
+      <div class="case-copy">
         <div class="copy-section rev d2">
           <div class="section-rule">
             <h2 class="t-label">The Challenge</h2>
           </div>
           <p class="t-copy">
-            Using my personal Mini Clubman as a reference, I created a clean, watertight vehicle model with continuous surfaces, good enough to hold up as a physical object.
+            Automotive surfacing is no walk in the park, as anyone who’s tried it can attest. When I first developed this model, I had a mere seven weeks of experience in Rhino, a deadline and a dream. I had to compromise on accuracy in places (and ask for advice and assistance often) just to get the model closed and ready for print. Considering how prominently this car features in my portfolio and branding, it was time for an upgrade.
           </p>
           <p class="t-copy">
-            Building a printable object from complex automotive geometry was the goal, and it was far from simple. This Mini in particular has no creases or hard edges to fall back on, which proved challenging when it came to building the model accurately.
+            Revamping this car was nearly as much of a challenge as building it in the first place. The goal was not simply to refine what was already there, but to fundamentally improve the quality of the model: fewer surfaces, cleaner transitions, greater accuracy and considerably more attention to detail.
           </p>
         </div>
       </div>
 
-      <!-- IMAGE 02 -->
       <div class="article-img rev">
         <div class="img-frame r-wide">
           <img
@@ -909,14 +905,18 @@ strong { color: var(--c-primary); font-weight: 700; }
           <span class="t-label" style="color:var(--c-muted)">Rhino 3D </span>
         </div>
       </div>
-       
+
       <div class="case-copy">
-         <div class="copy-section rev d2">
-             <p class="t-copy">
-            Starting with building curves from two traced lines, the initial surface skeleton of the body was built. Most of these surfaces were eventually reworked — the roofline and door shoulders in particular required multiple approaches before the curvature continuity felt right across the whole form.
+        <div class="copy-section rev d2">
+          <p class="t-copy">
+            The Achilles’ heel of modelling this car has always been its surface transitions, and those continued to be a source of many hours of refinement. Working with G2 continuity wherever possible, and with an eye for simplifying surface counts, I revisited almost every major intersection. Getting surfaces to meet cleanly is one thing; getting them to flow together naturally is another entirely. It required a much closer understanding of how curvature carries across adjoining surfaces and where even the smallest inconsistencies become apparent.
           </p>
-       
-        <!-- IMAGE 03 -->
+          <p class="t-copy">
+            Reducing surface count while making all of these surfaces more accurate and polished was the product of expertise I've come to gather in understanding how surfaces and curves come together in Rhino. I've learned how control points can be manipulated to join surfaces more precisely, how tolerance numbers don't always paint a complete picture of what your eyes can see, and how a curve made from two joined lines still isn't fundamentally one curve until rebuilt. Small distinctions like these have made an enormous difference in how I approach modelling, and ultimately in the quality of the finished result. Last time I had to spend a week getting the model ready for print, this time most of the work has been done and it could be ready in under a day.
+          </p>
+        </div>
+      </div>
+
       <div class="article-img rev">
         <div class="img-frame r-wide">
           <img
@@ -932,18 +932,26 @@ strong { color: var(--c-primary); font-weight: 700; }
         </div>
       </div>
 
-      <!-- REFLECTION -->
       <div class="case-copy">
         <div class="copy-section rev d2">
           <p class="t-copy">
-            This project fundamentally changed how I approach complex geometry. Working with such a large organic form forces a different kind of thinking about continuity, surface flow and transition: The constraints created the lesson.
+            Considering this is a car I spent hours polishing and waxing, I rebuilt things with an eye for the small details in mind. These include more accurately modelled side mirrors and indicators, functioning side vents, chrome beltline trim and the recessed cowl where the windshield wipers sit. They're details that might go unnoticed individually, but collectively make the model feel considerably more complete.
+          </p>
+          <p class="t-copy">
+            Along the way, I made some upgrades, too. The JCW package gives the Clubman sportier bumpers featuring complex, chamfered vents, and the extra edge it gives the car is a welcome upgrade. It adds a little more visual aggression without taking away from the character that made me love the car in the first place.
+          </p>
+          <p class="t-copy">
+            Since I first built this model, I also have discovered what AI can bring to the table. With the help of Claude, I’ve been building an in-browser model visualizer based on Google’s model-viewer API, adding a live animated visualization of the car to my site, with HDRIs and 3D rotation. More on that soon. Claude was also instrumental in detailing the headlights and taillights and making the DRLs light up.
+          </p>
+          <p class="t-copy">
+            Ultimately, this was an opportunity to revisit a project that represented the very beginning of my experience with Rhino and bring it up to the standard of what I'm capable of today. It's a pretty satisfying feeling to look back at something that once pushed my abilities to their limit and realise just how much further I can take it now.
           </p>
         </div>
       </div>
 
       <!-- PULL QUOTE -->
       <blockquote class="pull-quote rev" aria-label="Project quote">
-        <p class="pull-quote-text">Nothing cooler than holding something <br><em>you built yourself.</em></p>
+        <p class="pull-quote-text">Realise just how much further <br><em>I can take it now.</em></p>
       </blockquote>
 
     </div>
