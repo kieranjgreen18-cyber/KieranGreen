@@ -692,6 +692,39 @@ model-viewer#mini-viewer::part(default-ar-button) {
 }
 .hero-poster.is-hidden { opacity: 0; }
 
+/* Loading overlay on the poster */
+.hero-loading {
+  position: absolute; inset: 0; z-index: var(--z-gallery);
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(8,9,9,.28); pointer-events: none;
+  transition: opacity 0.6s var(--ease), visibility 0.6s;
+}
+.hero-loading[hidden] { display: none; }
+.hero-loading.is-hidden { opacity: 0; visibility: hidden; }
+.hero-loading-plate {
+  display: flex; align-items: center; gap: 12px;
+  padding: 12px 18px 11px;
+  font-family: var(--f-heading); font-size: var(--t-micro); font-weight: 700;
+  letter-spacing: var(--ls-stencil); text-transform: uppercase;
+  color: #edeeed; background: rgba(8,9,9,.78);
+  border: 1px solid rgba(91,160,164,.38);
+}
+.hero-loading-spinner {
+  width: 18px; height: 18px; flex-shrink: 0; border-radius: 50%;
+  border: 1.5px solid rgba(91,160,164,.25); border-top-color: var(--c-accent);
+  animation: hintSpin .9s linear infinite;
+}
+.hero-loading[data-failed] .hero-loading-spinner { display: none; }
+.hero-loading.is-hidden .hero-loading-spinner { animation-play-state: paused; }
+/* Keep the loader clear of the headline on wide screens */
+@media (min-width: 769px) { .hero-loading { padding-left: 30%; } }
+/* No "drag to rotate" until there is something to drag */
+.hero:has(.hero-loading:not([hidden]):not(.is-hidden)) :is(.model-hint, .hero-mobile-360) { visibility: hidden; }
+@media (max-width: 768px) {
+  .hero-loading { align-items: flex-start; padding-top: 96px; }
+  .hero-loading-plate { white-space: nowrap; }
+}
+
 /* Vignette gradient — left-weighted for text legibility */
 .hero-vignette {
   position: absolute; inset: 0; pointer-events: none;
