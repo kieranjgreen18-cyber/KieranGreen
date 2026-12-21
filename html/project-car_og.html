@@ -406,11 +406,12 @@ strong { color: var(--c-primary); font-weight: 700; }
 
 .hero-content { position: relative; z-index: 2; }
 
-/* ── Scroll prompt — right-justified, above hero-content bottom padding ── */
+/* ── Scroll prompt — bottom centre, as on the index ── */
 .hero-scroll-prompt {
   position: absolute;
-  bottom: var(--s-8);
-  right: var(--pad);
+  bottom: var(--s-3);
+  left: 0; right: 0;
+  width: max-content; margin-inline: auto;
   z-index: 4;
   display: flex; flex-direction: column; align-items: center; gap: 6px;
   font-family: var(--f-heading); font-size: 13px; font-weight: 700;
@@ -474,6 +475,31 @@ strong { color: var(--c-primary); font-weight: 700; }
   color: var(--c-accent);
   background: var(--c-accent-lo);
   box-shadow: 0 0 12px rgba(91,160,164,.18), inset 0 0 8px rgba(91,160,164,.06);
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   § ITERATION SWITCH — same treatment as the index AR button
+═══════════════════════════════════════════════════════════════ */
+.iter-btn {
+  display: inline-flex; align-items: center; gap: 9px;
+  font-family: var(--f-heading); font-size: var(--t-micro); line-height: 1.4;
+  font-weight: 700; letter-spacing: var(--ls-stencil); text-transform: uppercase;
+  color: rgba(8,9,9,.92); background: var(--c-accent);
+  padding: 11px 16px 10px; text-decoration: none; cursor: none;
+  transition: background var(--dur-fast);
+}
+.iter-btn:hover, .iter-btn:active { background: var(--c-accent-hi); }
+.iter-btn svg { flex-shrink: 0; }
+
+.hero-foot {
+  display: flex; flex-wrap: wrap; align-items: flex-end;
+  justify-content: space-between; gap: var(--s-3);
+}
+.hero-foot .iter-btn { margin-left: auto; opacity: 0; animation: fadeUp .7s var(--ease) .6s forwards; }
+
+.article-switch {
+  display: flex; justify-content: center;
+  padding: var(--s-7) var(--pad);
 }
 
 @keyframes fadeUp   { from { opacity:0; transform:translateY(32px); } to { opacity:1; transform:translateY(0); } }
@@ -690,6 +716,9 @@ strong { color: var(--c-primary); font-weight: 700; }
 @media (max-width: 768px) {
   :root { --pad: 24px; }
 
+  .hero-foot { gap: var(--s-2); }
+  .hero-foot .iter-btn { margin-left: 0; }
+
   .article-layout { grid-template-columns: 1fr; }
   .article-layout::before { display: none; }
   .case-meta { position: static; }
@@ -733,13 +762,13 @@ strong { color: var(--c-primary); font-weight: 700; }
 @media (pointer: coarse) {
   #cur, #cur-r { display: none !important; }
   body { cursor: auto; }
-  a, button { cursor: pointer; }
+  a, button, .iter-btn { cursor: pointer; }
 }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
   #grain { display: none; }
-  .hero-h1, .hero-eyebrow, .hero-chips { opacity: 1 !important; transform: none !important; }
+  .hero-h1, .hero-eyebrow, .hero-chips, .hero-foot .iter-btn { opacity: 1 !important; transform: none !important; }
   .rev { opacity: 1 !important; transform: none !important; }
 }
 </style>
@@ -781,7 +810,7 @@ strong { color: var(--c-primary); font-weight: 700; }
     <div class="hero-bg" role="img" aria-label="3D Printed Car — Mini Clubman surface model render"></div>
     <div class="hero-veil" aria-hidden="true"></div>
 
-    <!-- Scroll prompt — right-justified, matches style-guide margins -->
+    <!-- Scroll prompt — bottom centre -->
     <div class="hero-scroll-prompt" id="hero-scroll-prompt" aria-hidden="true">
       <span class="hero-scroll-prompt-label">Scroll</span>
       <svg class="hero-scroll-prompt-chevron" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 14 9" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="1,1 7,8 13,1"/></svg>
@@ -790,11 +819,14 @@ strong { color: var(--c-primary); font-weight: 700; }
     <div class="hero-content">
       <p class="hero-eyebrow t-label">01 — 2025</p>
       <h1 class="hero-h1">3D Printed<br>Car</h1>
-      <div class="hero-chips" role="list" aria-label="Tools used">
-        <span class="hero-chip" role="listitem">Rhino 3D</span>
-        <span class="hero-chip" role="listitem">FDM Prototyping</span>
-        <span class="hero-chip" role="listitem">NURBS Surfacing</span>
-        <span class="hero-chip" role="listitem">Direct Modeling</span>
+      <div class="hero-foot">
+        <div class="hero-chips" role="list" aria-label="Tools used">
+          <span class="hero-chip" role="listitem">Rhino 3D</span>
+          <span class="hero-chip" role="listitem">FDM Prototyping</span>
+          <span class="hero-chip" role="listitem">NURBS Surfacing</span>
+          <span class="hero-chip" role="listitem">Direct Modeling</span>
+        </div>
+        <a href="project-car.html" class="iter-btn">See Current Iteration <svg viewBox="0 0 13 10" fill="none" aria-hidden="true" width="12" height="10"><path d="M1 5h11M8 1l4 4-4 4" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg></a>
       </div>
     </div>
   </header>
@@ -945,6 +977,10 @@ strong { color: var(--c-primary); font-weight: 700; }
       <blockquote class="pull-quote rev" aria-label="Project quote">
         <p class="pull-quote-text">Nothing cooler than holding something <br><em>you built yourself.</em></p>
       </blockquote>
+
+      <div class="article-switch rev">
+        <a href="project-car.html" class="iter-btn">See Current Iteration <svg viewBox="0 0 13 10" fill="none" aria-hidden="true" width="12" height="10"><path d="M1 5h11M8 1l4 4-4 4" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg></a>
+      </div>
 
     </div>
   </div>
