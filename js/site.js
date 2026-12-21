@@ -41,6 +41,7 @@ const whenModelSettled = (() => {
   return function whenModelSettled() {
     if (promise) return promise;
     promise = new Promise(resolve => {
+      if (window.__specOK === false) { window.__preloadGate = 'open'; resolve(true); return; }
       const c = navigator.connection;
       if (c && (c.saveData || /(^|-)2g$/.test(c.effectiveType || ''))) {
         window.__preloadGate = 'skip';
@@ -944,6 +945,15 @@ class Hero3DContainer {
     this._root.addEventListener('touchstart', this._onRootTouchStart, { passive: true  });
     this._root.addEventListener('touchmove',  this._onRootTouchMove,  { passive: false });
 
+    // Still image only: either the spec check failed, or the model never arrived.
+    const stayStatic = () => {
+      this._fpsViewerLoaded = true;   // lets _fpsDegrade run
+      this._fpsRestoreTried = true;   // no retry on wake
+      this._fpsDegrade();
+    };
+    window.addEventListener('hero-failed', stayStatic);
+    if (window.__specOK === false || root.querySelector('#hero-loading[data-failed]')) stayStatic();
+
     this._root.style.visibility = 'hidden';
     this._root.style.opacity    = '0';
   }
@@ -1049,6 +1059,7 @@ class Hero3DContainer {
   _onViewerError() {
     console.warn('[Hero3DContainer] model-viewer error:', this._viewer?.src);
     // Degrade to static fallback rather than showing "Model unavailable".
+    window.__heroFail?.(); // only shows if the loader is still up
     this._fpsViewerLoaded = true; // allow _fpsDegrade to run
     this._fpsDegrade();
   }
@@ -1098,7 +1109,12 @@ class Hero3DContainer {
     if (this._fpsViewerLoaded && this._envReady) this._hidePoster();
   }
 
+  _dismissLoader() {
+    this._root?.querySelector('#hero-loading:not([data-failed])')?.classList.add('is-hidden'); // a failure message times itself out
+  }
+
   _hidePoster() {
+    this._dismissLoader();
     const p = this._poster;
     if (!p || this._posterGone) return;
     this._posterGone = true;
@@ -1261,6 +1277,7 @@ class Hero3DContainer {
     // during WebGL init and GLB parsing are expected, not a sign of a bad device.
     if (!this._fpsViewerLoaded) return;
     this._fpsDegraded = true;
+    this._dismissLoader(); // static image from here on: nothing is loading
 
     // Disable the model-viewer: stop its render loop, hide it visually.
     if (this._viewer) {
