@@ -448,7 +448,11 @@
       }
       window.__heroFail = fail;
       o.hidden = false;
-      v.addEventListener('load', function () { clearTimeout(timer); });
+      v.addEventListener('load', function () {
+        clearTimeout(timer);
+        // Model is in: fade the loader (CSS transition), without waiting on site.js
+        if (!o.hasAttribute('data-failed')) o.classList.add('is-hidden');
+      });
       v.addEventListener('error', fail);
       window.addEventListener('load', function () {
         if (!window.customElements || !customElements.get('model-viewer')) fail();
