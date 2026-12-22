@@ -458,17 +458,6 @@ class PageChrome {
     // AppController reference — set via setApp() after bootstrap wires everything
     this._app     = null;
 
-    // Cursor — positions initialised in init() once elements exist
-    this._cur     = null;
-    this._curR    = null;
-    this._mx      = 0;
-    this._my      = 0;
-    this._rx      = 0;
-    this._ry      = 0;
-    this._isDown  = false;
-    this._inLink  = false;
-    this._inProj  = false;
-
     // Section indicator
     this._secInd  = null;
     this._navEl   = null;
@@ -482,15 +471,8 @@ class PageChrome {
   setApp(app) { this._app = app; }
 
   init() {
-    // ── Cursor + progress bar ──────────────────────────────────────────
-    this._cur   = document.getElementById('cur');
-    this._curR  = document.getElementById('cur-r');
     this._navEl = document.getElementById('nav');
     this._secInd= document.getElementById('section-indicator');
-    // Initialise cursor position to viewport centre now that elements exist
-    this._mx = this._rx = window.innerWidth  / 2;
-    this._my = this._ry = window.innerHeight / 2;
-
     // ── Veil + body ready ──────────────────────────────────────────────
     const veil = document.getElementById('veil');
     const onReady = (fn) => {
@@ -513,63 +495,6 @@ class PageChrome {
         requestAnimationFrame(() => requestAnimationFrame(() => { if (veil) { veil.style.transition = ''; } }));
       }
     });
-
-    // ── Document-level mouse ───────────────────────────────────────────
-    document.addEventListener('mousemove', e => {
-      // Only store raw position — DOM writes happen inside the rAF loop below.
-      // Writing style.left/top directly here (outside rAF) caused the dot to
-      // update at arbitrary points mid-frame, fighting model-viewer's render
-      // loop and producing visible jitter.
-      this._mx = e.clientX; this._my = e.clientY;
-    });
-    document.addEventListener('mousedown',  () => { this._isDown = true;  this._apply(); });
-    document.addEventListener('mouseup',    () => { this._isDown = false; this._apply(); });
-    document.addEventListener('mouseleave', () => {
-      if (this._curR) this._curR.style.opacity = '0';
-    });
-    document.addEventListener('mouseenter', () => {
-      if (this._curR) this._curR.style.opacity = '1';
-    });
-
-    // Single delegated listeners instead of one per element — same outcome,
-    // no per-element allocation at init time, and automatically covers any
-    // anchors or buttons added to the DOM after init.
-    // mouseover/mouseout bubble; we check relatedTarget to avoid toggling
-    // the flag when moving between children of the same link or proj card.
-    document.addEventListener('mouseover', e => {
-      if (e.target.closest('a, button')) { this._inLink = true;  this._apply(); }
-      if (e.target.closest('.proj'))     { this._inProj = true;  this._apply(); }
-    });
-    document.addEventListener('mouseout', e => {
-      const link = e.target.closest('a, button');
-      if (link && !link.contains(e.relatedTarget)) { this._inLink = false; this._apply(); }
-      const proj = e.target.closest('.proj');
-      if (proj && !proj.contains(e.relatedTarget)) { this._inProj = false; this._apply(); }
-    });
-
-    // Cursor follower — only the corner-bracket ring (#cur-r) needs rAF tracking.
-    // The crosshair arms are now a native CSS cursor, tracked at OS level.
-    //
-    // The loop runs CONTINUOUSLY (not just on mousemove) so the bracket
-    // position is always current even when the section changes under the
-    // cursor without mouse movement. A higher lerp factor (0.32 vs 0.18)
-    // reduces the visible lag — the bracket now catches up in ~3 frames
-    // instead of ~8 at 60fps. The loop self-throttles via requestAnimationFrame
-    // so it never fires faster than the display refresh rate.
-    if (window.matchMedia('(pointer:fine)').matches) {
-      const curR = this._curR;
-      const loop = () => {
-        const rxN = this._rx + (this._mx - this._rx) * 0.32;
-        const ryN = this._ry + (this._my - this._ry) * 0.32;
-        const stillMoving = Math.abs(rxN - this._rx) > 0.08 || Math.abs(ryN - this._ry) > 0.08;
-        this._rx = stillMoving ? rxN : this._mx;
-        this._ry = stillMoving ? ryN : this._my;
-        if (curR) curR.style.transform = `translate(${this._rx}px,${this._ry}px) translate(-50%,-50%) scale(var(--cur-scale,1))`;
-        requestAnimationFrame(loop);
-      };
-      requestAnimationFrame(loop);
-    }
-    this._apply();
 
     // ── Scroll reveal ──────────────────────────────────────────────────
     const io = new IntersectionObserver(entries => entries.forEach(e => {
@@ -719,8 +644,6 @@ class PageChrome {
     if (copyYear) copyYear.textContent = new Date().getFullYear();
   }
 
-  // Cursor state is expressed as body classes so CSS owns all appearance.
-
   /**
    * Called by AppController._activateDirect whenever the active section changes.
    * Sets body[data-section] so CSS nav active-state rules fire correctly.
@@ -755,15 +678,6 @@ class PageChrome {
       this._navEl.classList.remove('nav--about', 'nav--contact');
       this._navEl.classList.add(panelKey === 'contact' ? 'nav--contact' : 'nav--about');
     }
-  }
-
-  // Cursor state is expressed as body classes so CSS owns all appearance.
-  // Priority: click > link > proj > default (matches original _state() logic).
-  _apply() {
-    const b = document.body;
-    b.classList.toggle('cur-click', this._isDown);
-    b.classList.toggle('cur-link',  !this._isDown && this._inLink);
-    b.classList.toggle('cur-proj',  !this._isDown && !this._inLink && this._inProj);
   }
 
   _setTheme(t) {
@@ -982,6 +896,7 @@ class Hero3DContainer {
       : [this._heroText, this._heroCounter, this._mobile360, this._modelLabel, this._modelHint])
       .forEach(el => el?.classList.remove('is-revealed'));
     this._firstEnter = false;
+    if (this._viewer && !this._fpsDegraded) this._viewer.style.display = '';
     // Re-enable auto-rotate and resume the render loop (was paused on exit).
     if (this._viewer && !this._fpsDegraded) {
       try { this._viewer.play(); } catch(e) { /* non-fatal */ }
@@ -1038,7 +953,12 @@ class Hero3DContainer {
       if (window.matchMedia('(pointer: coarse)').matches) {
       }
     }
-    setTimeout(() => { if (!this._active) this._root.style.visibility = 'hidden'; }, 420);
+    setTimeout(() => {
+      if (this._active) return;
+      this._root.style.visibility = 'hidden';
+      // visibility alone doesn't stop model-viewer drawing; display:none does
+      if (this._viewer?.loaded) this._viewer.style.display = 'none';
+    }, 420);
     // Stop both performance monitors — no need to watch while hero is offscreen.
     this._stopFpsObserver();
     this._stopMobileFpsTick();
@@ -1373,7 +1293,6 @@ class CarouselContainer {
     this._lastAdvDir    = 0;
     this._TRANS_MS      = 720; // carousel CSS: 0.68s transform + margin
     this._nextArrow     = null; // c-next-arrow element
-    this._tiltRafIds    = []; // per-proj pending tilt rAF ids; flushed on slide advance
     this._preloaded     = false; // true once preload() has dispatched <link rel="preload"> tags
   }
 
@@ -1383,7 +1302,6 @@ class CarouselContainer {
     this._projs = Array.from(root.querySelectorAll(':scope .proj'));
     this._N     = this._projs.length;
     if (!this._N) return;
-    this._tiltRafIds = new Array(this._N).fill(0);
 
     // Character-by-character title animation prep — also cache the spans so
     // _setPositions never runs querySelectorAll on every advance.
@@ -1439,35 +1357,6 @@ class CarouselContainer {
     arrowEl.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 6 9" fill="none"><line x1="3" y1="0" x2="3" y2="6" stroke="currentColor" stroke-width="1" stroke-linecap="round"/><polyline points="1,4 3,7 5,4" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>';
     if (this._dotsEl) this._dotsEl.appendChild(arrowEl);
     this._nextArrow = arrowEl;
-    if (!window.matchMedia('(pointer:coarse)').matches) {
-      const rectCache = new WeakMap(); // avoids hanging non-standard properties on DOM nodes
-      this._projs.forEach((proj, pi) => {
-        const img = proj.querySelector('.proj-img');
-        if (!img) return;
-        proj.addEventListener('mouseenter', () => { rectCache.set(proj, proj.getBoundingClientRect()); });
-        proj.addEventListener('mousemove',  e => {
-          // Cache is always populated by mouseenter before mousemove fires,
-          // so no fallback getBoundingClientRect() read is needed here.
-          const r  = rectCache.get(proj);
-          if (!r) return;
-          const nx = (e.clientX - r.left) / r.width  - 0.5;
-          const ny = (e.clientY - r.top)  / r.height - 0.5;
-          // Batch the style write into a rAF — mousemove fires faster than
-          // display refresh on high-DPI trackpads, so cap at one write per frame.
-          if (this._tiltRafIds[pi]) cancelAnimationFrame(this._tiltRafIds[pi]);
-          this._tiltRafIds[pi] = requestAnimationFrame(() => {
-            this._tiltRafIds[pi] = 0;
-            img.style.transform = `scale(1.04) rotateY(${nx * 3}deg) rotateX(${-ny * 1.5}deg)`;
-          });
-        });
-        proj.addEventListener('mouseleave', () => {
-          rectCache.delete(proj);
-          if (this._tiltRafIds[pi]) { cancelAnimationFrame(this._tiltRafIds[pi]); this._tiltRafIds[pi] = 0; }
-          img.style.transform = '';
-        });
-      });
-    }
-
     this._setPositions(0, false);
     this._root.style.visibility = 'hidden';
     this._root.classList.remove('carousel-active');
@@ -1641,9 +1530,6 @@ class CarouselContainer {
     // Cancel any pending tilt rAF on all slides — a queued transform write
     // landing mid-transition interrupts the CSS slide animation.
     // Placed before the boundary checks so it covers section-handoff paths too.
-    this._tiltRafIds.forEach((id, i) => {
-      if (id) { cancelAnimationFrame(id); this._tiltRafIds[i] = 0; }
-    });
 
     // PERF FIX: set will-change:auto on all .proj-img at slide-advance start.
     // The tilt effect writes style.transform on .proj-img — the same element
