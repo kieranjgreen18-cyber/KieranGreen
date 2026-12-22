@@ -41,16 +41,6 @@
   font-weight: 700; font-style: normal; font-display: swap;
 }
 
-/* ── Registered custom properties ── */
-/* --cur-scale must be registered with a numeric syntax so the browser can
-   interpolate it in the CSS transition on #cur-r. Without @property the
-   browser treats it as an opaque string and snaps instead of transitioning. */
-@property --cur-scale {
-  syntax: '<number>';
-  inherits: true;
-  initial-value: 1;
-}
-
 /* ═══════════════════════════════════════════════════════════════
    § DESIGN TOKENS
 ═══════════════════════════════════════════════════════════════ */
@@ -204,7 +194,6 @@
 /* Cursor reticle centre-gap uses --c-bg which adapts, but bg shadow of reticle needs to be light */
 
 /* ── Grain ── */
-[data-theme="light"] #grain { opacity: .02; }
 
 /* ── Carousel — force light text in light mode
    Slides always have dark photographic backgrounds + dark gradient veils.
@@ -276,8 +265,8 @@ body {
   font-weight: 400;
   font-size: var(--t-body);
   line-height: var(--lh-body);
-  /* CAD crosshair baked into a native cursor — compositor-tracked, zero JS */
-  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 20 20'%3E%3Crect x='0' y='9.5' width='7' height='1' fill='%235ba0a4'/%3E%3Crect x='13' y='9.5' width='7' height='1' fill='%235ba0a4'/%3E%3Crect x='9.5' y='0' width='1' height='7' fill='%235ba0a4'/%3E%3Crect x='9.5' y='13' width='1' height='7' fill='%235ba0a4'/%3E%3C/svg%3E") 10 10, crosshair;
+  /* CAD reticle (crosshair + corner brackets) as one native cursor: no lag, no JS */
+  cursor: var(--cur), crosshair;
   overflow-x: hidden;
   overscroll-behavior: none;
   -webkit-font-smoothing: antialiased;
@@ -369,29 +358,6 @@ p strong { color: var(--c-primary); font-weight: 700; font-family: var(--f-body)
 /* ═══════════════════════════════════════════════════════════════
    § AMBIENT OVERLAYS
 ═══════════════════════════════════════════════════════════════ */
-/* Film grain — single static SVG noise layer, zero animation cost.
-   The original two-layer steps(1) flicker was barely perceptible at opacity 0.028
-   and fired a style-recalc every 1.1 s even with contain:strict.
-   A single static layer at the same average opacity is visually equivalent and
-   costs zero compositor wakeups. mix-blend-mode:overlay gives it the same
-   photographic character at negligible extra composite cost. */
-#grain {
-  position: fixed; inset: 0; width: 100%; height: 100%;
-  pointer-events: none; z-index: var(--z-top);
-  contain: strict;
-  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.75' numOctaves='4' seed='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
-  background-size: 256px 256px;
-  /* mix-blend-mode:overlay removed: it forces the compositor to flatten every
-     layer beneath grain (model-viewer canvas, carousel, about stage) into a
-     single texture before compositing on every frame — full-page cost, always.
-     At opacity:0.025 the visual difference between overlay and normal blend is
-     imperceptible on near-black; the dark colours are too close to 0 for the
-     overlay math to produce a different result. Slight opacity bump compensates. */
-  opacity: 0.028;
-}
-/* #grain::before and #grain::after removed — grain is now a single static
-   background on #grain itself (no pseudo-elements, no animation). */
-
 /* Page entrance veil */
 #veil {
   position: fixed; inset: 0; z-index: var(--z-veil);
@@ -405,48 +371,16 @@ p strong { color: var(--c-primary); font-weight: 700; font-family: var(--f-body)
 #veil.gone    { transform: translateX(-100%); pointer-events: none; transition: transform var(--dur-slow) var(--snap); }
 #veil.instant { transition: none !important; transform: translateX(-100%) !important; pointer-events: none; }
 
-/* ── Cursor: CAD crosshair reticle ── */
-/* The crosshair (+) is baked into a native CSS cursor SVG so it tracks at
-   the OS compositor level — zero JS, zero rAF, zero jank.
-   The corner-bracket ring (#cur-r) stays as a DOM element for its
-   scale-on-hover CSS transition, but only runs rAF while it's moving. */
-#cur { display: none !important; }
-/* Corner bracket — lazy follower */
-#cur-r {
-  position: fixed; z-index: calc(var(--z-veil) - 1); pointer-events: none;
-  width: 24px; height: 24px;
-  /* Position from --crx/--cry, scale from --cur-scale. Kept separate so JS
-     position writes never clobber the CSS scale transition, and vice versa. */
-  transform: translate(-100vw, -100vw) translate(-50%, -50%) scale(var(--cur-scale, 1)); /* position set by JS; scale via CSS var for transition */
-  will-change: transform;
-  transition: --cur-scale var(--dur-fast) var(--ease),
-              opacity var(--dur-fast);
+/* ── Cursor: CAD reticle ── */
+:root {
+  --cur:       url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32'%3E%3Cpath fill='%235ba0a4' d='M8 15h7v1H8zM16 15h7v1h-7zM15 8h1v7h-1zM15 16h1v7h-1z'/%3E%3Cpath fill='none' stroke='%235ba0a4' stroke-opacity='0.6' d='M3.5 10V3.5h6.5M27.5 21v6.5h-6.5'/%3E%3C/svg%3E") 15 15;
+  --cur-link:  url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32'%3E%3Cpath fill='%235ba0a4' d='M8 15h7v1H8zM16 15h7v1h-7zM15 8h1v7h-1zM15 16h1v7h-1z'/%3E%3Cpath fill='none' stroke='%235ba0a4' stroke-opacity='1' d='M0.5 7V0.5h6.5M30.5 24v6.5h-6.5'/%3E%3C/svg%3E") 15 15;
+  --cur-click: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32'%3E%3Cpath fill='%235ba0a4' d='M8 15h7v1H8zM16 15h7v1h-7zM15 8h1v7h-1zM15 16h1v7h-1z'/%3E%3Cpath fill='none' stroke='%235ba0a4' stroke-opacity='1' d='M6.5 13V6.5h6.5M24.5 18v6.5h-6.5'/%3E%3C/svg%3E") 15 15;
 }
-#cur-r::before,
-#cur-r::after {
-  content: '';
-  position: absolute;
-  width: 7px; height: 7px;
-  border-color: rgba(91,160,164,.5);
-  border-style: solid;
-  transition: border-color var(--dur-fast);
+@media (pointer: fine) {
+  a, a *, button, button * { cursor: var(--cur-link), pointer !important; }
+  a:active, a:active *, button:active, button:active * { cursor: var(--cur-click), pointer !important; }
 }
-#cur-r::before { top: 0; left: 0; border-width: 1px 0 0 1px; }
-#cur-r::after  { bottom: 0; right: 0; border-width: 0 1px 1px 0; }
-
-/* Cursor state variants — only --cur-scale changes; position vars are untouched
-   so JS and CSS never fight over the same transform.
-   Scale range tightened so the bracket never jumps jarringly between sections:
-   proj hover was 2.25 (too large a gap from default 1). Now max is 1.6 and
-   transitions are smoothed via --cur-scale on #cur-r. */
-body.cur-link  { --cur-scale: 1.45; }
-body.cur-link  #cur-r::before,
-body.cur-link  #cur-r::after  { border-color: rgba(91,160,164,.85); }
-body.cur-proj  { --cur-scale: 1.6; }
-body.cur-proj  #cur-r::before,
-body.cur-proj  #cur-r::after  { border-color: rgba(91,160,164,.45); }
-body.cur-click #cur   { opacity: .55; }
-body.cur-click { --cur-scale: 0.75; }
 
 /* Section indicator — removed in favour of nav active state */
 #section-indicator {
@@ -555,19 +489,6 @@ body:not([data-section="hero"]) .n-avail {
 .n-avail-dot {
   width: 6px; height: 6px; border-radius: 50%; background: var(--c-accent);
   flex-shrink: 0; position: relative;
-}
-/* Ripple ring — uses transform+opacity (compositor-only, no repaint) */
-.n-avail-dot::after {
-  content: ''; position: absolute;
-  inset: -4px; border-radius: 50%;
-  border: 1px solid rgba(91,160,164,.55);
-  animation: ping 2.5s ease infinite;
-  will-change: transform, opacity;
-}
-@keyframes ping {
-  0%   { transform: scale(0.5); opacity: .8; }
-  70%  { transform: scale(2.2); opacity: 0; }
-  100% { transform: scale(2.2); opacity: 0; }
 }
 
 /* Theme toggle */
@@ -823,13 +744,6 @@ model-viewer#mini-viewer::part(default-ar-button) {
   width: 6px; height: 6px; border-radius: 50%; background: var(--c-accent);
   flex-shrink: 0; position: relative;
 }
-.hero-avail-dot::after {
-  content: ''; position: absolute;
-  inset: -4px; border-radius: 50%;
-  border: 1px solid rgba(91,160,164,.55);
-  animation: ping 2.5s ease infinite;
-  will-change: transform, opacity;
-}
 
 /* Hero counter — replaces old scroll hint. Bottom-centre, matches proj-counter style.
    Shows "Scroll" on all slides except the last hero "slide" (single hero),
@@ -903,9 +817,6 @@ body:not([data-section="hero"]) .hero-counter-chevron { animation-play-state: pa
   font-family: var(--f-heading); font-size: 10px; font-weight: 700;
   letter-spacing: 0.04em; color: rgba(91,160,164,0.85);
 }
-/* Pause ripple animations when hero is not the active section to save GPU */
-body:not([data-section="hero"]) .hero-avail-dot::after,
-body:not([data-section="hero"]) .n-avail-dot::after { animation-play-state: paused; }
 
 /* 360° ring spin — used by model-360-ring */
 @keyframes hintSpin {
@@ -1576,7 +1487,6 @@ body:not([data-section="about"]) .about-counter-next-label { animation-play-stat
    § ACCESSIBILITY
 ═══════════════════════════════════════════════════════════════ */
 @media (pointer: coarse) {
-  #cur, #cur-r { display: none !important; }
   body { cursor: auto; }
   a, button, .n-ham { cursor: pointer; }
   .nav-drawer a { cursor: pointer; }
@@ -1600,7 +1510,6 @@ body:not([data-section="about"]) .about-counter-next-label { animation-play-stat
     animation-iteration-count: 1 !important;
     transition-duration: .01ms !important;
   }
-  #grain { display: none; }
   .hero-text, .model-label, .model-hint, .hero-coords,
   .hero-h1 .word, .n-logo, .n-links, .n-right { opacity: 1 !important; transform: none !important; }
   .hero-eyebrow-line { transform: scaleX(1) !important; }

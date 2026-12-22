@@ -124,10 +124,6 @@
 
 <!-- ── Ambient overlays ── -->
 <div id="veil"          aria-hidden="true"></div>
-<div id="cur"           aria-hidden="true"></div>
-<div id="cur-r"         aria-hidden="true"></div>
-<div id="grain"         aria-hidden="true"></div>
-<div id="section-indicator" aria-hidden="true"></div>
 
 <!-- Carousel dot nav — visual only, described by section heading -->
 <div id="c-dots" role="presentation" aria-hidden="true"></div>
@@ -206,7 +202,7 @@
     reveal="auto"
     performance="high"
   >
-    <effect-composer render-mode="quality" msaa="4">
+    <effect-composer render-mode="quality" msaa="2">
       <ssao-effect strength="1"></ssao-effect>
       <bloom-effect strength="0.64" threshold="0.47" radius="0.24"></bloom-effect>
       <color-grade-effect tonemapping="NEUTRAL"></color-grade-effect>
