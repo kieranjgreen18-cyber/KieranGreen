@@ -701,7 +701,7 @@ model-viewer#mini-viewer::part(default-ar-button) {
 .hero-text.is-revealed .hero-h1 .line:nth-child(3) .word { animation: slideUp .9s var(--ease) .62s forwards; }
 .hero-text.is-revealed .hero-h1 .line:nth-child(4) .word { animation: slideUp .9s var(--ease) .74s forwards; }
 @keyframes slideUp { to { opacity: 1; transform: translateY(0); } }
-.hero-h1 em { font-style: italic; color: var(--c-accent); letter-spacing: -.03em; }
+.hero-h1 em { font-style: italic; color: var(--c-accent); letter-spacing: -.03em;  margin-right: .04em; }
 
 /* Hero subtext */
 
