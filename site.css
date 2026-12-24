@@ -249,7 +249,7 @@
 /* Background image — more visible on light, slightly more saturated */
 [data-theme="light"] .panel-contact .contact-img { opacity: .20; filter: saturate(.45); }
 /* Watermark slightly stronger so it reads as intentional, not faded */
-[data-theme="light"] .panel-contact .contact-wm { -webkit-text-stroke: 1px rgba(91,160,164,.10); }
+
 /* c-field hover — --c-surface on light is very faint; boost it */
 [data-theme="light"] .panel-contact .c-field:hover { background: rgba(8,9,9,.055); }
 
@@ -343,7 +343,7 @@ strong { color: var(--c-primary); font-weight: 700; }
 .t-chapter {
   font-family: var(--f-heading); font-size: clamp(42px, 5.5vw, 74px);
   font-weight: 100; letter-spacing: var(--ls-tight); line-height: 0.92;
-  text-transform: uppercase; color: var(--c-secondary); opacity: 0.36;
+  text-transform: uppercase; color: var(--c-secondary); opacity: 1;
 }
 /* Role: statement — personal statement body */
 .t-statement {
@@ -452,7 +452,7 @@ nav#nav.scrolled {
   opacity: 0; animation: fd .6s var(--ease) .12s forwards;
 }
 .n-links a {
-  font-family: var(--f-heading); font-size: 14px; font-weight: 700;
+  font-family: var(--f-heading); font-size: var(--t-meta); font-weight: 700;
   letter-spacing: var(--ls-stencil); text-transform: uppercase;
   color: var(--c-secondary); text-decoration: none; cursor: inherit;
   position: relative; overflow: hidden; transition: color .25s;
@@ -478,7 +478,7 @@ nav#nav.scrolled {
 .n-avail {
   font-family: var(--f-heading); font-size: var(--t-micro); font-weight: 700;
   letter-spacing: var(--ls-stencil); text-transform: uppercase;
-  color: var(--c-secondary); display: flex; align-items: center; gap: 7px;
+  color: var(--c-secondary); display: flex; align-items: center; gap: var(--s-1);
   transition: opacity var(--dur-mid) var(--ease);
 }
 /* Hide when not on hero — body gets data-section set by JS notifySection */
@@ -568,7 +568,7 @@ model-viewer#mini-viewer::part(default-ar-button) {
   left: var(--pad);
   z-index: 21; /* above hero-text z-index 20 */
   align-items: center;
-  gap: 9px;
+  gap: var(--s-1);
   margin-top: 0;
   font-family: var(--f-heading);
   font-size: var(--t-micro);
@@ -678,27 +678,10 @@ model-viewer#mini-viewer::part(default-ar-button) {
 .hero-text.is-revealed { opacity: 1; transform: translateY(0); }
 
 /* Eyebrow line */
-.hero-eyebrow {
-  display: flex; align-items: center; gap: var(--s-2);
-  margin-bottom: var(--s-3);
-  font-family: var(--f-meta); font-size: var(--t-micro); font-weight: 700;
-  letter-spacing: var(--ls-stencil); text-transform: uppercase;
-  color: var(--c-accent);
-  transform: translateX(-6px);
-  transition: transform 0.6s var(--ease) 0.22s;
-}
-.hero-text.is-revealed .hero-eyebrow {
-  transform: translateX(0);
-}
-.hero-eyebrow-line {
-  display: block; width: var(--s-4); height: 1px; background: var(--c-accent);
-  /* scaleX() is compositor-only — width animation causes layout on every frame.
-     transform-origin: left keeps the line growing from the left edge. */
-  transform: scaleX(0);
-  transform-origin: left center;
-  transition: transform var(--dur-slow) var(--ease) 0.55s;
-}
-.hero-text.is-revealed .hero-eyebrow-line { transform: scaleX(1); }
+
+
+
+
 
 /* Hero H1 — staggered word reveal */
 .hero-h1 {
@@ -706,7 +689,7 @@ model-viewer#mini-viewer::part(default-ar-button) {
   font-size: var(--t-hero);
   font-weight: 100; letter-spacing: var(--ls-tight);
   line-height: var(--lh-display); text-transform: uppercase;
-  color: var(--c-primary); margin-bottom: var(--s-5);
+  color: var(--c-primary); margin-bottom: 0;
 }
 .hero-h1 .line { display: block; overflow: hidden; }
 .hero-h1 .word {
@@ -721,29 +704,13 @@ model-viewer#mini-viewer::part(default-ar-button) {
 .hero-h1 em { font-style: italic; color: var(--c-accent); letter-spacing: -.03em; }
 
 /* Hero subtext */
-.hero-sub {
-  font-family: var(--f-body); font-size: var(--t-ui); font-weight: 400;
-  letter-spacing: var(--ls-open); line-height: 1.75; text-transform: uppercase;
-  color: var(--c-primary); max-width: 390px;
-  opacity: 0; transform: translateY(10px);
-  transition: opacity var(--dur-slow) var(--ease) 0.82s,
-              transform var(--dur-slow) var(--ease) 0.82s;
-}
-.hero-text.is-revealed .hero-sub { opacity: .52; transform: translateY(0); }
+
+
 
 /* Availability badge */
-.hero-avail {
-  display: inline-flex; align-items: center; gap: 7px; margin-top: var(--s-4);
-  font-family: var(--f-heading); font-size: var(--t-micro); font-weight: 700;
-  letter-spacing: var(--ls-stencil); text-transform: uppercase;
-  color: var(--c-secondary);
-  opacity: 0; transition: opacity var(--dur-slow) var(--ease) 0.95s;
-}
-.hero-text.is-revealed .hero-avail { opacity: 1; }
-.hero-avail-dot {
-  width: 6px; height: 6px; border-radius: 50%; background: var(--c-accent);
-  flex-shrink: 0; position: relative;
-}
+
+
+
 
 /* Hero counter — replaces old scroll hint. Bottom-centre, matches proj-counter style.
    Shows "Scroll" on all slides except the last hero "slide" (single hero),
@@ -752,7 +719,7 @@ model-viewer#mini-viewer::part(default-ar-button) {
 .hero-counter {
   position: fixed; bottom: 32px; left: 50%; transform: translateX(-50%);
   z-index: var(--z-raised);
-  display: flex; flex-direction: column; align-items: center; gap: 6px;
+  display: flex; flex-direction: column; align-items: center; gap: var(--s-1);
   font-family: var(--f-heading); font-size: 13px; font-weight: 700;
   letter-spacing: var(--ls-stencil); text-transform: uppercase;
   color: rgba(91,160,164,.5);
@@ -793,7 +760,7 @@ body:not([data-section="hero"]) .hero-counter-chevron { animation-play-state: pa
   z-index: var(--z-raised); color: rgba(91,160,164,0.75);
   font-family: var(--f-heading); font-size: var(--t-micro);
   font-weight: 700; letter-spacing: var(--ls-stencil); text-transform: uppercase;
-  display: flex; align-items: center; gap: 7px;
+  display: flex; align-items: center; gap: var(--s-1);
   white-space: nowrap; pointer-events: none;
   opacity: 0; transition: opacity var(--dur-mid) var(--ease) 1.3s;
 }
@@ -937,15 +904,15 @@ body:not([data-section="hero"]) .hero-counter-chevron { animation-play-state: pa
 
 /* Project number label */
 .proj-num {
-  font-family: var(--f-heading); font-size: var(--t-micro); font-weight: 700;
+  font-family: var(--f-heading); font-size: 12px; font-weight: 700;
   letter-spacing: var(--ls-stencil); text-transform: uppercase;
   color: var(--c-accent); margin-bottom: var(--s-2);
   display: flex; align-items: center; gap: var(--s-1);
 }
 .proj:nth-child(even) .proj-num { justify-content: flex-end; }
-.proj-num::before { content: ''; width: var(--s-2); height: 1px; background: var(--c-accent); }
-.proj:nth-child(even) .proj-num::before { display: none; }
-.proj:nth-child(even) .proj-num::after  { content: ''; width: var(--s-2); height: 1px; background: var(--c-accent); }
+
+
+
 
 /* Project title — per-char animation */
 .proj-title {
@@ -982,7 +949,7 @@ body:not([data-section="hero"]) .hero-counter-chevron { animation-play-state: pa
 .proj:hover .proj-tags { opacity: 1; }
 .proj-tag {
   font-family: var(--f-heading); font-size: 12px; font-weight: 700;
-  letter-spacing: .18em; text-transform: uppercase;
+  letter-spacing: var(--ls-stencil); text-transform: uppercase;
   color: var(--c-accent);
   border: 1px solid rgba(91,160,164,.38); padding: 6px 12px 5px;
   background: var(--c-accent-lo);
@@ -991,29 +958,21 @@ body:not([data-section="hero"]) .hero-counter-chevron { animation-play-state: pa
 .proj:hover .proj-tag { border-color: rgba(91,160,164,.65); color: var(--c-accent); background: rgba(91,160,164,.18); }
 
 /* Ghost number watermark */
-.proj-ghost {
-  position: absolute;
-  font-family: var(--f-heading); font-size: clamp(240px, 36vw, 520px);
-  font-weight: 700; color: transparent;
-  -webkit-text-stroke: 1px rgba(91,160,164,.05);
-  line-height: 1; pointer-events: none; user-select: none;
-  bottom: -60px; letter-spacing: -.06em;
-  transition: -webkit-text-stroke .5s, transform var(--dur-slow) var(--ease);
-}
-.proj:nth-child(odd)  .proj-ghost { right: -30px; }
-.proj:nth-child(even) .proj-ghost { left: -30px; }
-.proj:nth-child(odd):hover  .proj-ghost { transform: translateX(-6px); }
-.proj:nth-child(even):hover .proj-ghost { transform: translateX(6px); }
-.proj:hover .proj-ghost { -webkit-text-stroke: 1px rgba(91,160,164,.12); }
+
+
+
+
+
+
 
 /* Slide counter */
 .proj-counter {
   position: absolute; bottom: var(--pad); left: 50%; transform: translateX(-50%);
-  font-family: var(--f-heading); font-size: 16px; font-weight: 700;
+  font-family: var(--f-heading); font-size: var(--t-ui); font-weight: 700;
   letter-spacing: var(--ls-stencil); text-transform: uppercase;
-  color: rgba(91,160,164,.5); display: flex; flex-direction: column; align-items: center; gap: 6px;
+  color: rgba(91,160,164,.5); display: flex; flex-direction: column; align-items: center; gap: var(--s-1);
 }
-.proj-counter-nums { display: flex; align-items: center; gap: 4px; }
+.proj-counter-nums { display: flex; align-items: center; gap: var(--s-1); }
 /* "Next Section" label on the last slide — single span, inherits .sc-cur colour */
 .proj-counter-next { white-space: nowrap; }
 .sc-cur { color: rgba(91,160,164,.85); }
@@ -1063,7 +1022,7 @@ body:not([data-section="hero"]) .hero-counter-chevron { animation-play-state: pa
   height: var(--s-7); /* 64px */
   align-items: center; justify-content: center; gap: var(--s-2);
   font-family: var(--f-heading); font-size: 10px; font-weight: 700;
-  letter-spacing: .18em; text-transform: uppercase;
+  letter-spacing: var(--ls-stencil); text-transform: uppercase;
   color: var(--c-secondary); opacity: 0;
   pointer-events: none; z-index: var(--z-text);
   transition: opacity .6s var(--ease);
@@ -1100,7 +1059,7 @@ body:not([data-section="hero"]) .hero-counter-chevron { animation-play-state: pa
 /* Next-section arrow — aligned to dot column center */
 .c-next-arrow {
   align-self: center;
-  margin-top: 6px;
+  margin-top: var(--s-1);
   color: var(--c-accent);
   opacity: 0; pointer-events: none;
   transition: opacity 0.5s var(--ease);
@@ -1216,14 +1175,7 @@ body:not([data-section="hero"]) .hero-counter-chevron { animation-play-state: pa
   position: relative; display: flex; flex-direction: column;
   border-right: 1px solid var(--c-rule); overflow: hidden;
 }
-.ghost-num {
-  position: absolute; top: -0.06em; left: -0.04em;
-  font-family: var(--f-heading); font-size: clamp(180px, 26vw, 360px);
-  font-weight: 100; letter-spacing: var(--ls-tight); line-height: 1;
-  text-transform: uppercase; color: transparent;
-  -webkit-text-stroke: 1px rgba(91,160,164,0.065);
-  pointer-events: none; user-select: none; z-index: 1;
-}
+
 .col-top { flex: 1 1 0; min-height: 0; position: relative; overflow: hidden; z-index: 5; }
 .col-bottom {
   flex: 0 0 auto; position: relative; z-index: 10;
@@ -1235,10 +1187,7 @@ body:not([data-section="hero"]) .hero-counter-chevron { animation-play-state: pa
 .ch-index {
   display: flex; align-items: center; gap: var(--s-2); margin-bottom: var(--s-4);
 }
-.ch-index::before {
-  content: ''; display: block; width: 32px; height: 1.5px;
-  background: linear-gradient(to right, var(--c-accent), var(--c-accent-hi)); flex-shrink: 0;
-}
+
 /* Mobile duplicate — hidden on desktop, shown inside col-right on mobile */
 .ch-index-mobile { display: none; }
 
@@ -1299,12 +1248,8 @@ body:not([data-section="hero"]) .hero-counter-chevron { animation-play-state: pa
   display: flex; flex-direction: column; justify-content: center;
   padding: var(--s-8) var(--pad) var(--s-8) var(--s-7);
 }
-.ch-rule {
-  display: block; width: 40px; height: 1px; background: var(--c-accent);
-  margin-bottom: var(--s-4); transform: scaleX(0); transform-origin: left;
-  transition: transform 0.6s var(--ease) 0.1s;
-}
-.panel.is-active .ch-rule { transform: scaleX(1); }
+
+
 .ch-title { margin-bottom: var(--s-5); line-height: var(--lh-heading); }
 
 /* Per-word reveal in titles */
@@ -1350,24 +1295,18 @@ body:not([data-section="hero"]) .hero-counter-chevron { animation-play-state: pa
 .stmt-video-frame iframe {
   position: absolute; inset: 0; width: 100%; height: 100%; border: none; display: block;
 }
-.stmt-wm {
-  position: absolute; right: calc(var(--pad) - 0.04em); bottom: -0.1em;
-  font-family: var(--f-heading); font-size: clamp(120px, 18vw, 260px);
-  font-weight: 700; letter-spacing: var(--ls-tight); line-height: 1;
-  color: transparent; -webkit-text-stroke: 1px rgba(91,160,164,0.09);
-  user-select: none; pointer-events: none;
-  opacity: 0; transition: opacity 1s var(--ease) .5s;
-}
-.panel.is-active .stmt-wm { opacity: 1; }
+
+
 .stmt-wrap { max-width: 820px; }
 .stmt-kicker {
   display: flex; align-items: center; gap: var(--s-2); margin-bottom: var(--s-5);
   opacity: 0; transform: translateY(12px);
   transition: opacity .6s var(--ease), transform .6s var(--ease);
 }
-.stmt-kicker::before { content: ''; display: block; width: 32px; height: 1px; background: var(--c-accent); flex-shrink: 0; }
+
 .panel.is-active .stmt-kicker { opacity: 1; transform: none; }
 .stmt-text {
+  text-wrap: pretty;
   opacity: 0; transform: translateY(20px);
   transition: opacity .9s var(--ease) .18s, transform .9s var(--ease) .18s;
 }
@@ -1413,14 +1352,14 @@ body:not([data-section="hero"]) .hero-counter-chevron { animation-play-state: pa
    Positioned bottom-centre of the panel. */
 .about-counter {
   position: absolute; bottom: var(--pad); left: 50%; transform: translateX(-50%);
-  font-family: var(--f-heading); font-size: 16px; font-weight: 700;
+  font-family: var(--f-heading); font-size: var(--t-ui); font-weight: 700;
   letter-spacing: var(--ls-stencil); text-transform: uppercase;
   color: rgba(91,160,164,.5);
-  display: flex; flex-direction: column; align-items: center; gap: 6px;
+  display: flex; flex-direction: column; align-items: center; gap: var(--s-1);
   z-index: calc(var(--z-stage) + 10);
   pointer-events: none;
 }
-.about-counter-nums { display: flex; align-items: center; gap: 4px; }
+.about-counter-nums { display: flex; align-items: center; gap: var(--s-1); }
 .ac-cur { color: rgba(91,160,164,.85); }
 .ac-sep { margin: 0 2px; }
 .about-counter-chevron {
@@ -1512,8 +1451,8 @@ body:not([data-section="about"]) .about-counter-next-label { animation-play-stat
   }
   .hero-text, .model-label, .model-hint, .hero-coords,
   .hero-h1 .word, .n-logo, .n-links, .n-right { opacity: 1 !important; transform: none !important; }
-  .hero-eyebrow-line { transform: scaleX(1) !important; }
-  .hero-sub, .hero-avail { opacity: 1 !important; }
+  
+  
 }
 
 /* ═══════════════════════════════════════════════════════════════
@@ -1543,7 +1482,7 @@ body:not([data-section="about"]) .about-counter-next-label { animation-play-stat
   /* hero-text bottom must clear the AR button which sits at
      bottom: calc(var(--s-8) + var(--s-4)) = 112px, ~46px tall.
      Add 12px breathing room above the button. */
-  .hero-text { max-width: 88vw; bottom: calc(var(--s-8) + var(--s-4) + 46px + 12px); }
+  .hero-text { max-width: 88vw; bottom: calc(var(--s-8) + var(--s-4) + 46px + var(--s-4)); }
   .hero-h1   { font-size: clamp(54px, 14vw, 88px); }
   .hero-coords { display: none; }
   .model-label-br { display: none; }
@@ -1556,7 +1495,7 @@ body:not([data-section="about"]) .about-counter-next-label { animation-play-stat
     top: calc(60px + var(--s-3)); /* nav height + breathing room */
     right: var(--pad);
     z-index: var(--z-raised);
-    align-items: center; gap: 7px;
+    align-items: center; gap: var(--s-1);
     font-family: var(--f-heading); font-size: var(--t-micro); font-weight: 700;
     letter-spacing: var(--ls-stencil); text-transform: uppercase;
     color: rgba(91,160,164,0.75);
@@ -1579,7 +1518,7 @@ body:not([data-section="about"]) .about-counter-next-label { animation-play-stat
   body:not([data-section="hero"]) .hero-mobile-360-ring { animation-play-state: paused; }
   .hero-mobile-360-label {
     position: relative; z-index: 1;
-    font-family: var(--f-heading); font-size: 9px; font-weight: 700;
+    font-family: var(--f-heading); font-size: var(--t-nano); font-weight: 700;
     letter-spacing: 0.04em; color: rgba(91,160,164,0.85);
   }
   .hero-vignette {
@@ -1604,14 +1543,14 @@ body:not([data-section="about"]) .about-counter-next-label { animation-play-stat
   .proj:hover .proj-text { transform: none; }
   .proj:nth-child(odd)  .proj-num,
   .proj:nth-child(even) .proj-num { justify-content: flex-start; }
-  .proj:nth-child(even) .proj-num::after  { display: none; }
-  .proj:nth-child(even) .proj-num::before { display: inline-block; }
+  
+  
   .proj:nth-child(even) .proj-veil { background: linear-gradient(to right, rgba(8,9,9,.95) 0%, rgba(8,9,9,.6) 42%, transparent 72%); }
   .proj:nth-child(odd)  .proj-tags,
   .proj:nth-child(even) .proj-tags { justify-content: flex-start; }
   .proj:nth-child(odd)  .proj-open,
   .proj:nth-child(even) .proj-open { bottom: var(--pad); right: var(--pad); left: auto; }
-  .proj-ghost { display: none; }
+  
   .proj-title { font-size: clamp(44px, 13vw, 80px); }
   .proj-desc { max-width: 100%; }
 
@@ -1678,7 +1617,7 @@ body:not([data-section="about"]) .about-counter-next-label { animation-play-stat
   .pf-accent { display: none !important; }
 
   /* Ghost number — hide on mobile */
-  .ghost-num { display: none; }
+  
 
   /* Strong gradient from bottom so text pops — extends higher to cover
      the full text block now that col-right also carries a scrim */
@@ -1707,7 +1646,7 @@ body:not([data-section="about"]) .about-counter-next-label { animation-play-stat
       transparent 90%);
   }
   .ch-index  { margin-bottom: var(--s-2); }
-  .t-chapter { font-size: clamp(36px, 9vw, 56px); line-height: 0.90; opacity: 0.55; }
+  .t-chapter { font-size: clamp(36px, 9vw, 56px); line-height: 0.90; opacity: 1; }
 
   /* col-right: text block sits OVER the image, at the bottom.
      The blur lives on a ::before pseudo so the mask never clips the text. */
@@ -1752,13 +1691,11 @@ body:not([data-section="about"]) .about-counter-next-label { animation-play-stat
   /* ch-index in col-bottom — hidden on mobile (replaced by mobile copy in col-right) */
   .col-bottom .ch-index { display: none; }
 
-  /* ch-index-mobile — hidden on mobile (removed for cleanliness) */
-  .ch-index-mobile {
-    display: none !important;
-  }
+  /* ch-index-mobile: chapter label above the heading on phones */
+  .ch-index-mobile { display: flex; }
 
   /* Accent rule */
-  .ch-rule { margin-bottom: var(--s-3); }
+  
   /* Big, confident heading — always white on mobile (dark scrim behind) */
   .ch-title {
     font-size: clamp(38px, 10vw, 58px);
@@ -1893,7 +1830,7 @@ body:not([data-section="about"]) .about-counter-next-label { animation-play-stat
     grid-template-columns: unset;
     gap: var(--s-5);
   }
-  .stmt-wm        { display: none; }
+  
   /* Video: shown on mobile, sits ABOVE the text wrap, constrained so it
      doesn't crowd the statement copy on small screens */
   .stmt-video-row {
@@ -1942,8 +1879,7 @@ body:not([data-section="about"]) .about-counter-next-label { animation-play-stat
     overflow-x: hidden;
   }
   .panel-contact::before { display: none; }
-  .panel-contact .contact-img,
-  .panel-contact .contact-wm { display: none; }
+  .panel-contact .contact-img { display: none; }
   /* Override grid to flex column so items stack top-down */
   .panel-contact .contact-inner {
     display: flex !important;
@@ -2050,10 +1986,7 @@ body:not([data-section="carousel"]) .c-next-arrow svg { animation-play-state: pa
   background: linear-gradient(to right, rgba(7,8,9,0.97) 0%, rgba(7,8,9,0.65) 38%, transparent 68%);
 }
 /* Ghost number — slightly dimmer, accent-tinted */
-.proj-ghost--protected {
-  -webkit-text-stroke: 1px rgba(91,160,164,0.07);
-  color: transparent;
-}
+
 /* Lock icon replaces arrow in open button */
 .proj-open--protected {
   border-color: rgba(91,160,164,0.22);
@@ -2186,14 +2119,7 @@ body:not([data-section="carousel"]) .c-next-arrow svg { animation-play-state: pa
   background: radial-gradient(ellipse at 25% 85%, rgba(91,160,164,0.07) 0%, transparent 60%);
   pointer-events: none; z-index: 1;
 }
-.panel-contact .contact-wm {
-  position: absolute; right: -3vw; top: 50%; transform: translateY(-50%);
-  font-family: var(--f-heading); font-size: clamp(200px, 30vw, 440px); font-weight: 700;
-  color: transparent; -webkit-text-stroke: 1px rgba(91,160,164,.05);
-  pointer-events: none; user-select: none;
-  line-height: 1; letter-spacing: -.06em; text-transform: uppercase; white-space: nowrap;
-  z-index: 1;
-}
+
 .panel-contact .contact-inner {
   position: relative; z-index: 2;
   width: 100%;
@@ -2201,12 +2127,10 @@ body:not([data-section="carousel"]) .c-next-arrow svg { animation-play-state: pa
 }
 .panel-contact .contact-kicker {
   display: flex; align-items: center; gap: var(--s-2);
-  font-family: var(--f-heading); font-size: var(--t-micro); font-weight: 700;
+  font-family: var(--f-heading); font-size: 12px; font-weight: 700;
   letter-spacing: var(--ls-stencil); text-transform: uppercase; color: var(--c-accent);
 }
-.panel-contact .contact-kicker::before {
-  content: ''; width: 20px; height: 1px; background: var(--c-accent); flex-shrink: 0;
-}
+
 .panel-contact .contact-h {
   font-family: var(--f-heading);
   font-size: clamp(52px, 13vw, 148px);
@@ -2316,15 +2240,13 @@ body:not([data-section="carousel"]) .c-next-arrow svg { animation-play-state: pa
   z-index: 3;
 }
 .pf-logo {
-  font-family: var(--f-heading); font-size: var(--t-nano); font-weight: 700;
+  font-family: var(--f-heading); font-size: var(--t-micro); font-weight: 700;
   letter-spacing: var(--ls-stencil); text-transform: uppercase; color: var(--c-secondary);
-  opacity: 0.55;
 }
 .pf-logo em { font-style: italic; color: var(--c-accent); }
 .pf-copy {
-  font-family: var(--f-meta); font-size: var(--t-nano); font-weight: 700;
-  letter-spacing: var(--ls-stencil); text-transform: uppercase; color: var(--c-muted);
-  opacity: 0.55;
+  font-family: var(--f-meta); font-size: var(--t-micro); font-weight: 700;
+  letter-spacing: var(--ls-stencil); text-transform: uppercase; color: var(--c-secondary);
 }
 
 /* Desktop light mode: statement (panel 4) and contact (panel 5) use light bg */
@@ -2357,9 +2279,7 @@ body:not([data-section="carousel"]) .c-next-arrow svg { animation-play-state: pa
 .about-stage.engaged .v-rule:nth-child(5) { animation-delay: 0.25s; }
 
 /* ── Ghost number enhanced depth ── */
-.proj:hover .proj-ghost {
-  -webkit-text-stroke: 1px rgba(91,160,164,0.14);
-}
+
 
 /* Hero counter hide — JS adds .hide to fade it out on scroll */
 .hero-counter.hide { opacity: 0 !important; transition-duration: .4s !important; }
