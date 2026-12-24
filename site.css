@@ -525,10 +525,11 @@ body.menu-open { overflow: hidden; }
   display: flex; flex-direction: column; align-items: center; justify-content: center;
   gap: var(--s-3);
   transform: translateY(-100%);
-  transition: transform var(--dur-mid) var(--snap);
+  visibility: hidden; overflow-y: auto; justify-content: safe center;
+  transition: transform var(--dur-mid) var(--snap), visibility 0s linear var(--dur-mid);
   pointer-events: none;
 }
-body.menu-open .nav-drawer { transform: translateY(0); pointer-events: auto; }
+body.menu-open .nav-drawer { transform: translateY(0); pointer-events: auto; visibility: visible; transition-delay: 0s; }
 .nav-drawer a {
   font-family: var(--f-heading); font-size: clamp(44px, 10vw, 72px);
   font-weight: 100; letter-spacing: var(--ls-tight); text-transform: uppercase;
@@ -686,7 +687,7 @@ model-viewer#mini-viewer::part(default-ar-button) {
 /* Hero H1 — staggered word reveal */
 .hero-h1 {
   font-family: var(--f-heading);
-  font-size: var(--t-hero);
+  font-size: clamp(48px, calc((100svh - 200px) / 4.4), var(--t-hero));
   font-weight: 100; letter-spacing: var(--ls-tight);
   line-height: var(--lh-display); text-transform: uppercase;
   color: var(--c-primary); margin-bottom: 0;
@@ -700,6 +701,7 @@ model-viewer#mini-viewer::part(default-ar-button) {
 .hero-text.is-revealed .hero-h1 .line:nth-child(2) .word { animation: slideUp .9s var(--ease) .50s forwards; }
 .hero-text.is-revealed .hero-h1 .line:nth-child(3) .word { animation: slideUp .9s var(--ease) .62s forwards; }
 .hero-text.is-revealed .hero-h1 .line:nth-child(4) .word { animation: slideUp .9s var(--ease) .74s forwards; }
+.hero-text.is-revealed .hero-h1 .line:nth-child(5) .word { animation: slideUp .9s var(--ease) .86s forwards; }
 @keyframes slideUp { to { opacity: 1; transform: translateY(0); } }
 .hero-h1 em { font-style: italic; color: var(--c-accent); letter-spacing: -.03em;  margin-right: .04em; }
 
