@@ -574,7 +574,7 @@ class PageChrome {
     // ── Logo scramble ──────────────────────────────────────────────────
     const logo     = document.querySelector('.n-logo');
     const logoLast = logo && logo.querySelector('.logo-last');
-    const CHARS    = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ·—';
+    const CHARS    = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
     let scrambling = false;
     if (logo && logoLast) {
       // Pre-split once at definition time — avoids creating two new arrays on
