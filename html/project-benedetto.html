@@ -281,6 +281,7 @@ strong { color: var(--c-primary); font-weight: 700; }
   50%       { transform: translateY(4px); opacity: 1; }
 }
 .hero-eyebrow { display: flex; align-items: center; gap: var(--s-2); margin-bottom: var(--s-3); opacity: 0; animation: fadeDown .7s var(--ease) .2s forwards; }
+.hero-eyebrow::before { content: ''; width: var(--s-2); height: 1px; background: var(--c-accent); flex-shrink: 0; }
 .hero-h1 { font-family: var(--f-heading); font-size: var(--t-display); font-weight: 100; letter-spacing: var(--ls-tight); line-height: var(--lh-display); text-transform: uppercase; margin-bottom: var(--s-4); opacity: 0; transform: translateY(40px); animation: fadeUp .9s var(--ease) .32s forwards; }
 .hero-chips { display: flex; gap: var(--s-1); flex-wrap: wrap; opacity: 0; animation: fadeUp .7s var(--ease) .6s forwards; }
 .hero-chip { font-family: var(--f-heading); font-size: var(--t-micro); font-weight: 700; letter-spacing: var(--ls-stencil); text-transform: uppercase; color: var(--c-secondary); border: 1px solid var(--c-rule); padding: 6px var(--s-2); background: rgba(255,255,255,.04); transition: border-color var(--dur-fast), color var(--dur-fast), background var(--dur-fast), box-shadow var(--dur-fast); }
@@ -433,16 +434,19 @@ strong { color: var(--c-primary); font-weight: 700; }
 .case-meta { position: sticky; top: 0; align-self: start; padding: var(--s-6) var(--s-5) var(--s-6) var(--pad); display: flex; flex-direction: column; gap: var(--s-5); }
 .case-meta::after { content: ''; display: block; flex: 1; min-height: var(--s-9); margin-top: var(--s-6); background-image: linear-gradient(to bottom, var(--c-rule) 0%, var(--c-rule) 100%), repeating-linear-gradient(to bottom, transparent 0px, transparent 30px, var(--c-rule-hi) 30px, var(--c-rule-hi) 31px); background-size: 1px 100%, 8px 31px; background-position: center 0, center 0; background-repeat: no-repeat, repeat-y; opacity: 0.6; }
 .meta-label { font-family: var(--f-heading); font-size: var(--t-micro); font-weight: 700; letter-spacing: var(--ls-stencil); text-transform: uppercase; color: var(--c-accent); display: flex; align-items: center; gap: var(--s-1); margin-bottom: var(--s-1); }
+.meta-label::before { content: ''; width: var(--s-1); height: 1px; background: var(--c-accent); flex-shrink: 0; }
 .meta-value { font-family: var(--f-heading); font-size: var(--t-body-sm); font-weight: 400; letter-spacing: 0.04em; color: var(--c-secondary); line-height: 1.62; }
 .article-main { display: flex; flex-direction: column; }
 .case-copy { padding: var(--s-6) var(--pad) var(--s-6) var(--s-7); display: flex; flex-direction: column; gap: var(--s-6); }
 .copy-section { display: flex; flex-direction: column; gap: var(--s-4); }
 .section-rule { display: flex; align-items: center; gap: var(--s-2); padding-top: var(--s-2); border-top: 1px solid var(--c-rule); }
+.section-rule::after { content: ''; flex: 1; height: 1px; background: linear-gradient(to right, var(--c-rule), transparent); }
 .t-label { font-family: var(--f-heading); font-size: var(--t-micro); font-weight: 700; letter-spacing: var(--ls-stencil); text-transform: uppercase; color: var(--c-accent); }
 .t-intro { font-family: var(--f-body); font-size: var(--t-subhead); font-weight: 400; letter-spacing: var(--ls-open); line-height: 1.65; color: var(--c-primary); opacity: .9; }
 .t-copy { font-family: var(--f-body); font-size: var(--t-body); font-weight: 400; letter-spacing: var(--ls-open); line-height: var(--lh-body); color: var(--c-secondary); }
 
 .pull-quote { padding: var(--s-6) var(--pad) var(--s-6) var(--s-7); border-top: 1px solid var(--c-rule); border-bottom: 1px solid var(--c-rule); display: flex; align-items: flex-start; gap: var(--s-4); background: var(--c-surface); }
+.pull-quote::before { content: '"'; font-family: var(--f-heading); font-size: clamp(80px, 10vw, 140px); font-weight: 100; line-height: 0.7; color: var(--c-accent); opacity: 0.35; flex-shrink: 0; margin-top: var(--s-1); }
 .pull-quote-text { font-family: var(--f-heading); font-size: clamp(28px, 3.5vw, 48px); font-weight: 100; letter-spacing: var(--ls-tight); line-height: var(--lh-heading); text-transform: uppercase; color: var(--c-primary); }
 
 .article-img { padding: var(--s-5) var(--pad) 0 var(--s-7); }
@@ -453,6 +457,9 @@ strong { color: var(--c-primary); font-weight: 700; }
 .r-cin  { aspect-ratio: 2.35 / 1; }
 .img-cap { padding: var(--s-2) 0 var(--s-7); display: flex; align-items: center; justify-content: space-between; border-top: 1px solid var(--c-rule); }
 
+.img-pair { display: grid; grid-template-columns: var(--pair-cols); column-gap: var(--s-4); align-items: start; }
+.img-pair .img-cap { flex-wrap: wrap; gap: var(--s-1); }
+@media (max-width: 768px) { .img-pair { grid-template-columns: 1fr; } .img-pair .img-cap { padding-bottom: var(--s-5); } }
 .site-footer { padding: var(--s-3) var(--pad); border-top: 1px solid var(--c-rule); display: flex; align-items: center; justify-content: space-between; background: var(--c-bg2); }
 .f-logo { font-family: var(--f-heading); font-size: var(--t-micro); font-weight: 700; letter-spacing: var(--ls-stencil); text-transform: uppercase; color: var(--c-secondary); }
 .f-logo em { font-style: normal; color: var(--c-accent); }
@@ -474,6 +481,7 @@ strong { color: var(--c-primary); font-weight: 700; }
   .case-copy { padding: var(--s-5) var(--pad); }
   .article-img { padding: var(--s-5) var(--pad) 0; }
   .pull-quote { padding: var(--s-7) var(--pad); flex-direction: column; gap: var(--s-2); }
+  .pull-quote::before { font-size: 56px; }
   .proj-nav { grid-template-columns: 1fr; }
   .pn-item { padding: var(--s-5) var(--pad); }
   .pn-item + .pn-item { border-left: none; border-top: 1px solid var(--c-rule); }
@@ -579,7 +587,7 @@ strong { color: var(--c-primary); font-weight: 700; }
     </div>
 
     <div class="hero-content">
-      <p class="hero-eyebrow t-label">2026</p>
+      <p class="hero-eyebrow t-label">01 - 2026</p>
       <h1 class="hero-h1">Benedetto x SCAD<br>Guitar</h1>
       <div class="hero-chips" role="list" aria-label="Tools used">
         <span class="hero-chip" role="listitem">CAD Modelling</span>
@@ -639,7 +647,7 @@ strong { color: var(--c-primary); font-weight: 700; }
           >
         </div>
         <div class="img-cap">
-          <span class="t-label">In Use, 45° Neck Angle</span>
+          <span class="t-label">01 / In Use - 45° Neck Angle</span>
           <span class="t-label" style="color:var(--c-muted)">Physical Prototype</span>
         </div>
       </div>
@@ -660,6 +668,36 @@ strong { color: var(--c-primary); font-weight: 700; }
       <!-- IMAGE 02 - guitar up close -->
       </div>
 
+      <!-- SKETCHES - weight distribution + wrist angle -->
+      <div class="article-img img-pair rev" style="--pair-cols: 2.216fr 1.525fr;">
+        <div>
+          <div class="img-frame" style="aspect-ratio: 2712 / 1224;">
+            <img
+              src="../assets/images/weightdist.webp"
+              alt="Sketch comparing a conventional body that wants to fall off the knee with a design whose weight is centered on the knee"
+              loading="lazy"
+            >
+          </div>
+          <div class="img-cap">
+            <span class="t-label">02 / Weight Balance</span>
+            <span class="t-label" style="color:var(--c-muted)">Hand Sketch</span>
+          </div>
+        </div>
+        <div>
+          <div class="img-frame" style="aspect-ratio: 2142 / 1405;">
+            <img
+              src="../assets/images/armstrain.webp"
+              alt="Sketch comparing wrist strain with a 0 degree neck and a straight wrist with a 45 degree neck"
+              loading="lazy"
+            >
+          </div>
+          <div class="img-cap">
+            <span class="t-label">03 / Wrist Angle</span>
+            <span class="t-label" style="color:var(--c-muted)">Hand Sketch</span>
+          </div>
+        </div>
+      </div>
+
       <div class="article-img rev">
         <div class="img-frame r-wide">
           <img
@@ -670,7 +708,7 @@ strong { color: var(--c-primary); font-weight: 700; }
           >
         </div>
         <div class="img-cap">
-          <span class="t-label">Detail, Neck Joint</span>
+          <span class="t-label">04 / Detail - Neck Joint</span>
           <span class="t-label" style="color:var(--c-muted)">CAD + Physical Model</span>
         </div>
       </div>
@@ -689,19 +727,19 @@ strong { color: var(--c-primary); font-weight: 700; }
           <div class="carousel-track" id="carousel-track">
             <div class="card active" data-project="0">
               <img src="../assets/images/benedetto-process-00.webp" alt="Benedetto guitar - sketches">
-              <div class="card-info"><div class="card-num">Sketches</div></div>
+              <div class="card-info"><div class="card-num">00 - Sketches</div></div>
             </div>
             <div class="card" data-project="1">
               <img src="../assets/images/benedetto-process-01.webp" alt="Benedetto guitar - initial prototype and proposal">
-              <div class="card-info"><div class="card-num">Initial Prototype and Proposal</div></div>
+              <div class="card-info"><div class="card-num">01 - Initial Prototype and Proposal</div></div>
             </div>
             <div class="card" data-project="2">
               <img src="../assets/images/benedetto-process-02.webp" alt="Benedetto guitar - print">
-              <div class="card-info"><div class="card-num">Print</div></div>
+              <div class="card-info"><div class="card-num">02 - Print</div></div>
             </div>
             <div class="card" data-project="3">
               <img src="../assets/images/benedetto-process-03.webp" alt="Benedetto guitar - paint">
-              <div class="card-info"><div class="card-num">Paint</div></div>
+              <div class="card-info"><div class="card-num">03 - Paint</div></div>
             </div>
           </div>
         </div>
@@ -748,21 +786,17 @@ strong { color: var(--c-primary); font-weight: 700; }
   </div>
 
   <!-- PROJ-NAV -->
-  <nav class="proj-nav" aria-label="Project navigation">
-    <a href="project-car.html" class="pn-item">
-      <span class="pn-dir"><svg viewBox="0 0 13 10" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" width="12" height="10"><line x1="12" y1="5" x2="1" y2="5" stroke="currentColor" stroke-width="1.2"/><polyline points="5,1 1,5 5,9" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg> Previous</span>
-      <span class="pn-title">3D Printed Car</span>
-    </a>
-    <a href="project-pen.html" class="pn-item right">
+  <nav class="proj-nav" aria-label="Project navigation" style="grid-template-columns: 1fr;">
+    <a href="project-car.html" class="pn-item right">
       <span class="pn-dir">Next <svg viewBox="0 0 13 10" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" width="12" height="10"><line x1="1" y1="5" x2="12" y2="5" stroke="currentColor" stroke-width="1.2"/><polyline points="8,1 12,5 8,9" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg></span>
-      <span class="pn-title">Sabretta Pen</span>
+      <span class="pn-title">3D Printed Car</span>
     </a>
   </nav>
 
   <!-- FOOTER -->
   <footer class="site-footer" role="contentinfo">
-    <div class="f-logo">Kieran <em>Green</em>, Industrial Designer</div>
-    <div class="f-copy">© 2025 All rights reserved</div>
+    <div class="f-logo">Kieran <em>Green</em> - Industrial Designer</div>
+    <div class="f-copy">© 2025 - All rights reserved</div>
   </footer>
 
 </div>
